@@ -3,7 +3,7 @@
  * y operador de fusilero como Objetivo) para demostrar la fusión de contenedores,
  * suma de cargadores con la misma munición y armas almacenadas.
  */
-export const EJEMPLO_LOADOUT_BASE = JSON.stringify([
+export const EJEMPLO_LOADOUT_BASE: string = JSON.stringify([
   [
     'arifle_MX_F',
     '',
@@ -45,7 +45,7 @@ export const EJEMPLO_LOADOUT_BASE = JSON.stringify([
   ['ItemMap', 'ItemGPS', 'ItemRadio', 'ItemCompass', 'ItemWatch', 'NVGoggles'],
 ]);
 
-export const EJEMPLO_LOADOUT_OBJETIVO = JSON.stringify([
+export const EJEMPLO_LOADOUT_OBJETIVO: string = JSON.stringify([
   [
     'arifle_SPAR_01_blk_F',
     '',
@@ -83,3 +83,10 @@ export const EJEMPLO_LOADOUT_OBJETIVO = JSON.stringify([
   ['Binocular', '', '', '', [], [], ''],
   ['ItemMap', 'B_UavTerminal', 'ItemRadio', 'ItemCompass', 'ItemWatch', 'NVGoggles_OPFOR'],
 ]);
+
+/**
+ * Ejemplo en formato script SQF de misión (con llamada a BIS_fnc_setUnitLoadout y comentarios)
+ * para validar la compatibilidad y tolerancia del motor ante exportaciones directas de Arma 3.
+ */
+export const EJEMPLO_LOADOUT_SQF: string = `// Exportación de misión Arma 3
+[player, ${EJEMPLO_LOADOUT_BASE}] call BIS_fnc_setUnitLoadout;`;

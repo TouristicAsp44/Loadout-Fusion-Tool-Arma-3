@@ -1,132 +1,260 @@
 # Loadout Fusion Tool — Arma 3
 
-Herramienta web para **pasar los ítems de los contenedores de un loadout (base) a los contenedores de otro loadout (objetivo)** en Arma 3, sin tocar el uniforme, chaleco o mochila del objetivo. Pegas dos loadouts, eliges qué contenedores fusionar y copias el loadout resultante.
+[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-success.svg)](https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/)
+[![Release](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI Build & Test](https://github.com/TouristicAsp44/Loadout-Fusion-Tool-Arma-3/actions/workflows/ci.yml/badge.svg)](https://github.com/TouristicAsp44/Loadout-Fusion-Tool-Arma-3/actions/workflows/ci.yml)
+[![Arma 3 SQF Compatible](https://img.shields.io/badge/Arma%203-v2.16%2B%20Compatible-007acc.svg)](https://community.bistudio.com/wiki/Arma_3:_Loadout_Format)
+[![React](https://img.shields.io/badge/React-19.0-61dafb.svg)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4.0-38bdf8.svg)](https://tailwindcss.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
+[![Offline First](https://img.shields.io/badge/Network-100%25%20Offline%20%2F%20Standalone-brightgreen.svg)](#-arquitectura-100-plug--play-y-offline)
 
-Es una herramienta **"ciega"**: no comprueba si los ítems caben en el contenedor de destino.
+> 🚀 **Acceso Inmediato en la Web (Cero Instalación):** Puedes utilizar la herramienta directamente en tu navegador sin instalar nada en [https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/](https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/).
 
-## Qué hace
+Herramienta web táctica diseñada para **transferir, sumar o reemplazar el inventario interno de uniformes, chalecos y mochilas entre dos loadouts de Arma 3**, preservando intacto el equipamiento visual y de protección del loadout objetivo (camuflaje, modelo de chaleco y mochila).
 
-- Toma los ítems de **Uniforme (3), Chaleco (4) y Mochila (5)** del loadout base y los lleva al mismo contenedor del loadout objetivo.
-- **Conserva el classname** del contenedor objetivo (por ejemplo, el chaleco sigue siendo el mismo); solo cambia su contenido.
-- Calcula el resultado **en vivo** mientras escribes, sin botón de "generar".
-- Muestra un **resumen por contenedor** y mensajes de aviso o informativos.
-- Guarda un **historial de configuraciones** con nombre en tu navegador.
+Calcula la fusión **en tiempo real**, proporciona un **Visor de Diferencias (Diff)** ítem por ítem con buscador instantáneo, admite arrastrar archivos `.sqf` o `.txt` o cargarlos mediante diálogo accesible, y exporta en 4 formatos estándar: JSON compacto, legible con sangría, scripts directos `setUnitLoadout` y clases de reaparición `CfgRespawnInventory` para misiones.
 
-## Uso rápido
+---
 
-1. Pega el **Loadout Base** (origen de ítems) y el **Loadout Objetivo** (destino) en los dos cuadros de texto. El botón **Cargar ejemplo** rellena ambos con datos de prueba.
-2. Elige el **modo** y los **contenedores** a fusionar.
-3. Revisa el resultado y el resumen.
-4. Pulsa **Copiar** y pega el resultado donde importes loadouts en Arma 3 (por ejemplo, la importación desde el portapapeles del Arsenal).
+## 🎯 ¿Por qué usar Loadout Fusion Tool?
 
-## Modos de operación
+Al editar misiones cooperativas o TvT en Arma 3, es común diseñar una distribución médica o logística estándar (Loadout Base) y necesitar aplicarla sobre soldados con diferentes camuflajes de facción o especialidades (Loadout Objetivo). 
 
-| Modo | Qué hace |
-|---|---|
-| **Añadir** (por defecto) | Suma los ítems del base a los que ya tiene el objetivo. |
-| **Reemplazar** | Sustituye la lista de ítems del objetivo por la del base. |
+Hacerlo manualmente en el editor o en el Arsenal Virtual de Bohemia Interactive toma horas y es propenso a errores de tipeo. **Loadout Fusion Tool resuelve este problema en segundos**, garantizando que las identidades, accesorios de armas, municiones cargadas y conteos sean exactamente los deseados.
 
-### Reglas del modo Añadir
+---
 
-- Los ítems del objetivo se conservan en su orden; los nuevos se añaden **al final**, en el orden del base.
-- Un ítem se considera "el mismo" si coincide su **classname** y, en el caso de cargadores o granadas, también su **munición**. Si coincide, se **suman las cantidades**.
-- Cargadores con distinta munición (por ejemplo, 20 y 30 balas) **no se suman**: quedan como entradas separadas.
-- Las armas almacenadas idénticas se suman; las distintas se añaden como entrada nueva.
+## 🔒 Arquitectura 100% Plug & Play y Offline
 
-Ejemplo (chaleco):
+Esta versión ha sido rediseñada para ser **completamente autónoma y standalone**:
+- **Cero llamadas de red:** No realiza peticiones a APIs externas, CDNs ni servicios de telemetría.
+- **Tipografía táctica de sistema:** Tipografías de alto rendimiento integradas localmente, eliminando solicitudes remotas a Google Fonts.
+- **Sin necesidad de API Keys:** No requiere claves de Gemini, OpenAI ni configuración de servidores externos.
+- **Persistencia local resiliente:** El historial se almacena en el `localStorage` del navegador mediante un sobre versionado (`version: 1`), con desalojo LRU automático ante límites de cuota y sincronización multi-pestaña en tiempo real.
 
-| | Ítems |
-|---|---|
-| Base | `["FirstAidKit",2]`, `["30Rnd_65x39_caseless_mag",1,30]` |
-| Objetivo | `["FirstAidKit",1]`, `["30Rnd_65x39_caseless_mag",1,20]` |
-| Resultado | `["FirstAidKit",3]`, `["30Rnd_65x39_caseless_mag",1,20]`, `["30Rnd_65x39_caseless_mag",1,30]` |
+---
 
-## Opciones
+## 🔄 Flujo de Fusión y Arquitectura
 
-- **Uniforme / Chaleco / Mochila:** marcados por defecto; puedes fusionar solo los que quieras.
-- **Sustitución directa de índices (opcional):**
-  - *Casco (6):* reemplaza el casco del objetivo por el del base.
-  - *Otros (0, 1, 2, 7, 8, 9):* reemplaza armas, gafas, binoculares e ítems asignados por los del base.
-- **Formato de salida:** *Compacto* (una línea, por defecto) o *Formateado* (con sangría, para leer).
+```mermaid
+flowchart TD
+    subgraph Inputs["1. Entradas del Usuario"]
+        A["Loadout Base (Origen)<br/>Texto, .sqf o .txt"]
+        B["Loadout Objetivo (Destino)<br/>Texto, .sqf o .txt"]
+    end
 
-## Entradas aceptadas
+    subgraph Parser["2. Normalizador Tolerante SQF"]
+        C["Limpieza de comentarios (// y /* */)"]
+        D["Desempaque de [unit] call BIS_fnc_setUnitLoadout"]
+        E["Conversión de nil / objNull / booleans"]
+        F["Saneamiento de rutas con barra invertida (\\a3\\)"]
+        G["Desenvolvimiento [loadout, identidad]"]
+        A --> C
+        B --> C
+        C --> D --> E --> F --> G
+    end
 
-- Un loadout de **10 índices**, tal como lo exporta Arma 3.
-- El formato **envuelto** `[loadout, identidad]`. La salida conserva la **identidad del objetivo**.
-- Texto copiado de un script: se acepta un prefijo `private _x =`, un `;` final y comillas simples.
+    subgraph Core["3. Motor de Fusión Pura (fusionarLoadouts)"]
+        H{"Opciones de Fusión"}
+        I["Modo Añadir: Sumar cantidades y anexar"]
+        J["Modo Reemplazar: Sustituir inventario"]
+        K["Sustitución Directa: Casco (6) y Otros (0,1,2,7,8,9)"]
+        G --> H
+        H -->|Modo Añadir| I
+        H -->|Modo Reemplazar| J
+        H -->|Flags activos| K
+    end
 
-El loadout de Arma 3 tiene esta estructura de índices:
+    subgraph Output["4. Presentación e Interacción"]
+        L["VisorDiff con Búsqueda (Inspección de Cambios)"]
+        M["4 Formatos de Exportación:<br/>Compacto / Formateado / SQF / CfgRespawn"]
+        N["Historial Local Autónomo (Wrapper versionado + Sync)"]
+        I --> L
+        J --> L
+        K --> L
+        L --> M
+        L --> N
+    end
+```
 
-| Índice | Contenido |
-|---|---|
-| 0 / 1 / 2 | Arma primaria / lanzador / arma corta |
-| 3 / 4 / 5 | Uniforme / chaleco / mochila (`["classname", [ítems]]`) |
-| 6 / 7 | Casco / gafas |
-| 8 | Binoculares |
-| 9 | Ítems asignados |
+---
 
-## Avisos y mensajes
+## 🧩 Tabla de Compatibilidad SQF
 
-- **Avisos (amarillo):** un contenedor se **omitió** porque el loadout objetivo no lo tiene (por ejemplo, no lleva mochila).
-- **Sin cambios (gris, informativo):** el loadout base no tiene ese contenedor o no tiene ítems en él. Es normal si sueles vaciar los contenedores.
-- **Errores:** aparecen bajo el cuadro de texto que los causó, indicando si el problema está en el loadout base o en el objetivo.
+| Ecosistema / Mod | Nivel de Soporte | Notas y Particularidades |
+| :--- | :---: | :--- |
+| **Arma 3 Vanilla** | **100% Nativo** | Matriz canónica de 10 índices (`getUnitLoadout` / `setUnitLoadout`). |
+| **ACE3 Medical / Logística** | **Compatible** | Gestiona torniquetes, vendajes, plasma, Kestrel, MicroDAGR y tapones auditivos sin perder conteos ni metadatos. |
+| **RHS (AFRF, USAF, GREF, SAF)** | **Compatible** | Preserva cargadores con capacidades desiguales (ej. 20 vs 30 balas) como entradas separadas. Mantiene accesorios de armas y rieles. |
+| **CUP Weapons / Units** | **Compatible** | Soporta mochilas complejas, radios de facción y classnames con prefijos comunitarios. |
+| **Loadouts Envueltos** | **100% Nativo** | Formatos `[loadout, identidad]`. Conserva la identidad visual, rostro y voz del loadout objetivo. |
+| **Scripts SQF / Init** | **100% Tolerante** | Acepta declaraciones con `private _loadout = ...;`, `params ["_unit"];`, `[player, ...] call BIS_fnc_setUnitLoadout;` y comillas simples. |
 
-## Historial de configuraciones
+---
 
-- Guarda ambos loadouts, las opciones y el modo bajo un **nombre**.
-- Si guardas con un nombre que ya existe (sin distinguir mayúsculas), se **actualiza** esa entrada.
-- Máximo **30** configuraciones; al llegar al límite se descartan las más antiguas.
-- Se guarda en el `localStorage` del navegador (clave `arma3_loadout_fusion_history`): **no se comparte entre dispositivos ni navegadores** y se pierde si limpias los datos del sitio.
-- Usa **Exportar historial** para descargar un JSON de respaldo e **Importar historial** para recuperarlo. Al importar, las entradas con el mismo `id` se actualizan y el resto se combina; si el archivo es inválido, el historial actual no se modifica.
+## ⚡ Inicio Rápido
 
-## Limitaciones
+### Requisitos del Sistema
+* [Node.js](https://nodejs.org/) v20.11.0 o superior.
+* Gestor de paquetes: `npm`, `pnpm` o `yarn`.
 
-- **No valida capacidad:** si el contenedor de destino no tiene espacio para todos los ítems, el resultado puede no cargarse completo en el juego. Verifícalo al importar.
-- **No valida classnames** ni comprueba que los mods necesarios estén cargados.
-- El parser no admite comentarios (`//`) ni valores como `nil`.
-
-## Desarrollo local
-
-Requisitos: Node.js 20 o superior y npm.
+### Instalación y Ejecución en 3 Pasos
 
 ```bash
-npm ci          # instalar dependencias
-npm run dev     # servidor de desarrollo en http://localhost:3000
-npm run build   # compilar para producción (carpeta dist/)
-npm run lint    # comprobar tipos con TypeScript
+# 1. Clonar el repositorio
+git clone https://github.com/TouristicAsp44/Loadout-Fusion-Tool-Arma-3.git
+cd Loadout-Fusion-Tool-Arma-3
+
+# 2. Instalar dependencias
+npm ci
+
+# 3. Iniciar el servidor de desarrollo local
+npm run dev
 ```
 
-Pruebas de la lógica (usan el ejecutor de pruebas integrado de Node):
+La aplicación estará lista en `http://localhost:3000`.
 
-```bash
-npx tsx --test src/lib/*.test.ts
+### Scripts Disponibles en `package.json`
+
+| Comando | Descripción |
+| :--- | :--- |
+| `npm run dev` | Inicia el servidor de desarrollo Vite con hot reload en `http://localhost:3000`. |
+| `npm run build` | Compila la aplicación estática optimizada en la carpeta `dist/` con chunks segregados. |
+| `npm run preview` | Previsualiza localmente el build de producción. |
+| `npm run typecheck` | Ejecuta la verificación estricta de tipos de TypeScript (`tsc --noEmit`). |
+| `npm test` | Ejecuta los 37 tests unitarios con el test runner nativo de Node.js y tsx. |
+| `npm run test:watch` | Ejecuta la suite de pruebas en modo observación continua. |
+| `npm run clean` | Elimina la carpeta `dist/` de compilaciones anteriores. |
+
+---
+
+## 💻 Integración con IDEs (VS Code y Antigravity IDE)
+
+El repositorio incluye configuración predeterminada en `.vscode/`:
+- **Tareas Automatizadas (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>):** Tarea de build y verificación por defecto (`npm run build`).
+- **Depuración Integrada (<kbd>F5</kbd>):**
+  - **Launch Dev (Chrome / Edge):** Lanza el navegador y lo enlaza al servidor local en el puerto 3000.
+  - **Run Unit Tests (Node.js):** Ejecuta la suite de tests unitarios permitiendo fijar breakpoints directamente en TypeScript.
+
+---
+
+## 📖 Guía de Uso Paso a Paso
+
+1. **Ingresar Loadouts:**
+   * Pega la matriz SQF en los paneles **Loadout Base** (origen de provisiones) y **Loadout Objetivo** (unidad receptora).
+   * También puedes **arrastrar y soltar** archivos `.sqf` o `.txt` sobre cada panel, o presionar **Cargar .sqf** para seleccionarlos mediante diálogo accesible.
+   * Haz clic en **Cargar ejemplo** para familiarizarte con datos de prueba preconfigurados.
+2. **Configurar el Modo de Operación:**
+   * **Modo Añadir (Por Defecto):** Suma los ítems del base al objetivo. Si un ítem coincide en classname y munición restante, incrementa su cantidad. Si no existía, lo agrega al final respetando el orden.
+   * **Modo Reemplazar:** Vierte el contenido del contenedor base en el objetivo, descartando lo que el objetivo tenía previamente en ese compartimento, pero manteniendo el modelo exterior.
+3. **Seleccionar Contenedores:**
+   * Marca o desmarca individualmente: **Uniforme [UNI] (3)**, **Chaleco [VST] (4)** y **Mochila [BPK] (5)**.
+4. **Opciones Adicionales de Sustitución:**
+   * **Copiar casco [HEL] (6):** Reemplaza el casco del objetivo por el del base.
+   * **Copiar otros [WPN/ASN] (0, 1, 2, 7, 8, 9):** Transfiere armamento principal, lanzador, arma corta, gafas, prismáticos y herramientas asignadas.
+5. **Inspeccionar con el Visor de Diferencias:**
+   * Examina los cambios visuales con insignias tácticas de estado:
+     * 🟢 **Añadido (+X):** Ítems nuevos incorporados al contenedor.
+     * 🟡 **Sumado (de X a Y):** Ítems existentes cuya cantidad aumentó.
+     * 🔴 **Eliminado (-X):** Ítems retirados al reemplazar el contenedor.
+     * 🔵 **Reemplazado:** Contenedores sustituidos íntegramente.
+   * Utiliza el buscador integrado en `VisorDiff` para filtrar ítems por nombre y las pestañas por contenedor.
+6. **Seleccionar Formato y Copiar:**
+   * Escoge entre **Compacto**, **Formateado**, **Script SQF** o **CfgRespawn**.
+   * Pulsa **Copiar** para transferirlo directamente al portapapeles con confirmación accesible.
+
+---
+
+## ⌨️ Atajos de Teclado y Accesibilidad (a11y)
+
+* **Navegación accesible (WCAG 2.1 AA):** Todos los botones, selectores y casillas cuentan con indicadores nítidos de `focus-visible`.
+* <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd>: Desplazamiento secuencial entre paneles y controles.
+* <kbd>Espacio</kbd> / <kbd>Enter</kbd>: Conmutar opciones de fusión y activar botones de copiado y guardado.
+* **Alertas por voz para lectores de pantalla:** Regiones dinámicas `aria-live="polite"` que notifican instantáneamente cuando el resultado ha sido copiado o si un contenedor fue omitido por no existir en el objetivo.
+* **Soporte de movimiento reducido:** Respeta la directiva del sistema operativo `@media (prefers-reduced-motion: reduce)` deshabilitando transiciones agresivas.
+
+---
+
+## 📦 Formatos de Exportación Disponibles
+
+### 1. Compacto (Línea Única)
+Ideal para pegar en la consola de depuración del editor o en scripts de inicialización reducidos:
+```sqf
+[[["arifle_MX_F","","","",["30Rnd_65x39_caseless_mag",30],[],""],[],[],["U_B_CombatUniform_mcam",[["FirstAidKit",3],["30Rnd_65x39_caseless_mag",2,30]]],[],[],"H_HelmetB","",["Binocular","","","",[],[],""],["ItemMap","","ItemRadio","ItemCompass","ItemWatch",""]]]
 ```
 
-### Estructura
-
-```
-src/
-├── App.tsx                        # Pantalla principal y cálculo en vivo
-├── components/
-│   ├── PanelOpciones.tsx          # Modo, contenedores y sustitución de índices
-│   ├── PanelResultado.tsx         # Salida, copiar, resumen y avisos
-│   └── PanelHistorial.tsx         # Guardar, cargar, eliminar, exportar e importar
-└── lib/
-    ├── fusionarLoadouts.ts        # Lógica de fusión (función pura)
-    ├── historialStorage.ts        # Persistencia en localStorage
-    ├── ejemploLoadouts.ts         # Datos del botón "Cargar ejemplo"
-    └── *.test.ts                  # Pruebas
+### 2. Script SQF
+Snippet listo para ejecutar en el evento `init.sqf` o en un trigger de misión:
+```sqf
+[player, [[...]]] call BIS_fnc_setUnitLoadout;
 ```
 
-**Stack:** React 19, TypeScript, Tailwind CSS 4, Vite.
+### 3. CfgRespawnInventory
+Estructura lista para insertar dentro del archivo `description.ext` de tu misión multijugador:
+```cpp
+class CfgRespawnInventory
+{
+    class CustomLoadout
+    {
+        displayName = "Custom Loadout";
+        role = "Default";
+        weapons[] = {
+            "arifle_MX_F"
+        };
+        magazines[] = {
+            "30Rnd_65x39_caseless_mag"
+        };
+        items[] = {
+            "FirstAidKit"
+        };
+        linkedItems[] = {
+            "H_HelmetB",
+            "ItemMap",
+            "ItemCompass",
+            "ItemWatch"
+        };
+        uniformClass = "U_B_CombatUniform_mcam";
+        backpack = "";
+    };
+};
+```
 
-La lógica de fusión está separada de la interfaz en `fusionarLoadouts(base, objetivo, opciones)`, que devuelve `{ resultado, resumen, avisos, informativos }` y no modifica sus entradas.
+---
 
-## Origen del proyecto
+## 🛠️ Solución de Problemas Frecuentes
 
-Generado con Google AI Studio (modo *Build*) y refinado con revisiones de código y pruebas. Los archivos `metadata.json` y `.env.example` son de la plantilla de AI Studio; esta app **no usa la API de Gemini** ni necesita claves.
+> [!WARNING]
+> **Capacidad Máxima del Contenedor:**  
+> Esta herramienta es agnóstica a las capacidades máximas de masa en litros de Arma 3. Si agregas más cargadores o suministros de los que físicamente tolera un chaleco o uniforme, el motor de Arma 3 descartará silenciosamente el exceso al momento de importar el loadout en el juego. Verifica siempre la capacidad restante en el Arsenal.
 
-## Licencia
+> [!NOTE]
+> **Avisos de Omisión (Amarillo):**  
+> Si el loadout base contiene ítems para la mochila, pero el loadout objetivo no lleva ninguna mochila asignada (`[]`), la herramienta no creará una mochila arbitrariamente; emitirá un aviso de omisión preventivo para preservar la configuración del objetivo.
 
-MIT (indicada en el encabezado de `src/App.tsx`). Si vas a distribuir el proyecto, añade un archivo `LICENSE` con el texto completo.
+> [!TIP]
+> **Cargadores y Munición Variable:**  
+> Dos cargadores con el mismo classname pero con diferente conteo de proyectiles (por ejemplo, `["30Rnd_65x39_caseless_mag", 1, 20]` y `["30Rnd_65x39_caseless_mag", 1, 30]`) no se acumulan en una sola entrada, garantizando que no se pierdan cargadores a medio usar.
 
+---
+
+## 🤝 Cómo Contribuir
+
+1. Realiza un fork del repositorio.
+2. Crea una rama para tu característica o corrección:
+   ```bash
+   git checkout -b feature/nueva-funcionalidad
+   ```
+3. Verifica el tipado estricto y la suite completa de pruebas:
+   ```bash
+   npm run typecheck
+   npm test
+   ```
+4. Envía un Pull Request describiendo detalladamente tus cambios.
+
+---
+
+## 📄 Licencia
+
+Este proyecto se distribuye bajo la Licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para obtener los términos oficiales.

@@ -12,7 +12,7 @@ export interface OpcionesFusion {
 
 export interface CambioItemDiff {
   contenedor: 'Uniforme' | 'Chaleco' | 'Mochila';
-  tipo: 'añadido' | 'sumado' | 'reemplazado';
+  tipo: 'añadido' | 'sumado' | 'reemplazado' | 'eliminado';
   clave: string;
   classname: string;
   cantidadAnterior?: number;
@@ -98,8 +98,8 @@ function eliminarComentariosSQF(codigo: string): string {
   let estado: 'fuera' | 'doble' | 'simple' = 'fuera';
 
   while (i < n) {
-    const ch = codigo[i];
-    const next = i + 1 < n ? codigo[i + 1] : '';
+    const ch = codigo[i] ?? '';
+    const next = i + 1 < n ? (codigo[i + 1] ?? '') : '';
 
     if (estado === 'fuera') {
       if (ch === '/' && next === '/') {
@@ -169,25 +169,60 @@ function eliminarComentariosSQF(codigo: string): string {
 /**
  * Normaliza una cadena SQF / JSON de Arma 3:
  * - Elimina comentarios SQF (// y /* ... *\/) fuera de cadenas.
+ * - Desempaqueta llamadas de función SQF ([player, ...] call BIS_fnc_setUnitLoadout / CBA_fnc_setLoadout).
+ * - Desempaqueta comandos SQF directos (player setUnitLoadout [...]).
  * - Quita prefijos tipo `private _x =`, `params [...];`, o `_loadout =`.
+ * - Desempaqueta comillas externas dobles de portapapeles (`"[ ... ]"`).
  * - Quita punto y coma final y espacios sobrantes.
- * - Convierte constantes SQF (nil, objNull, grpNull, controlNull, displayNull, locationNull, taskNull) a null.
+ * - Sanea escapes de barras invertidas en rutas internas de Arma 3 (\a3\..., \z\...).
+ * - Convierte constantes SQF (nil, objNull, grpNull, controlNull, configNull, etc.) a null.
  * - Convierte booleanos SQF (TRUE, FALSE) a true/false.
  * - Convierte comillas simples a comillas dobles válidas en JSON respetando secuencias de escape SQF.
+ * - Corrige números decimales SQF sin cero inicial (.5 -> 0.5) y comas finales redundantes.
  */
 export function normalizarCadenaLoadout(raw: string): string {
   // 1. Eliminar comentarios SQF preservando el interior de strings
   let texto = eliminarComentariosSQF(raw).trim();
 
-  // 2. Quitar prefijos tipo "params [...];", "private _x =", o "_loadout ="
+  // 2. Limpieza preliminar de punto y coma final
+  texto = texto.replace(/;+\s*$/, '').trim();
+
+  // 3. Desenvolver llamadas de funciones SQF: [unit, loadout] call BIS_fnc_setUnitLoadout o CBA_fnc_setLoadout
+  texto = texto.replace(
+    /^\[\s*(?:player|this|_unit|[a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*(\[[\s\S]*\])\s*\]\s*call\s+(?:BIS_fnc_setUnitLoadout|CBA_fnc_setLoadout)\s*$/i,
+    '$1'
+  ).trim();
+
+  // 4. Desenvolver comandos directos: unit setUnitLoadout loadout
+  texto = texto.replace(
+    /^(?:player|this|_unit|[a-zA-Z_][a-zA-Z0-9_]*)\s+setUnitLoadout\s+(\[[\s\S]*\])\s*$/i,
+    '$1'
+  ).trim();
+
+  // 5. Quitar prefijos tipo "params [...];", "private _x =", o "_loadout ="
   texto = texto
     .replace(/^(?:params\s*\[.*?\]\s*;\s*)?(?:private\s+)?[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*/is, '')
     .trim();
 
-  // 3. Quitar ";" final (uno o varios) junto con espacios
+  // 6. Quitar ";" final residual junto con espacios
   texto = texto.replace(/;+\s*$/, '').trim();
 
-  // 4. Tokenizar para convertir comillas simples a dobles y reemplazar palabras clave
+  // 7. Desenvolver comillas externas si el contenido es un string serializado de portapapeles
+  if (texto.startsWith('"') && texto.endsWith('"') && texto.length >= 2) {
+    try {
+      const desescapado = JSON.parse(texto);
+      if (typeof desescapado === 'string' && desescapado.trim().startsWith('[')) {
+        texto = desescapado.trim();
+      }
+    } catch {
+      const sqfUnquoted = texto.slice(1, -1).replace(/""/g, '"').trim();
+      if (sqfUnquoted.startsWith('[')) {
+        texto = sqfUnquoted;
+      }
+    }
+  }
+
+  // 8. Tokenizar para convertir comillas simples a dobles, sanear escapes de barras y reemplazar palabras clave
   const SQF_NULL_KEYWORDS = new Set([
     'nil',
     'objnull',
@@ -196,6 +231,9 @@ export function normalizarCadenaLoadout(raw: string): string {
     'displaynull',
     'locationnull',
     'tasknull',
+    'confignull',
+    'scriptnull',
+    'teammembernull',
   ]);
 
   let resultado = '';
@@ -204,7 +242,8 @@ export function normalizarCadenaLoadout(raw: string): string {
   let estado: 'fuera' | 'doble' | 'simple' = 'fuera';
 
   while (i < n) {
-    const ch = texto[i];
+    const ch = texto[i] ?? '';
+    const next = i + 1 < n ? (texto[i + 1] ?? '') : '';
 
     if (estado === 'fuera') {
       if (ch === '"') {
@@ -215,11 +254,55 @@ export function normalizarCadenaLoadout(raw: string): string {
         estado = 'simple';
         resultado += '"';
         i++;
+      } else if (ch === ',' && next) {
+        // Omitir trailing commas en arrays: ej [1, 2, ]
+        let j = i + 1;
+        while (j < n && /\s/.test(texto[j] ?? '')) {
+          j++;
+        }
+        const sigNoEspacio = texto[j] ?? '';
+        if (sigNoEspacio === ']' || sigNoEspacio === '}') {
+          i++; // Se omite la coma redundante
+        } else {
+          resultado += ',';
+          i++;
+        }
+      } else if (ch === '.' && /[0-9]/.test(next)) {
+        // Decimales SQF sin cero inicial (.75 -> 0.75)
+        resultado += '0.';
+        i++;
+        while (i < n) {
+          const c = texto[i];
+          if (c && /[0-9]/.test(c)) {
+            resultado += c;
+            i++;
+          } else {
+            break;
+          }
+        }
+      } else if (ch === '-' && next === '.' && i + 2 < n && /[0-9]/.test(texto[i + 2] ?? '')) {
+        // Decimales SQF negativos sin cero inicial (-.75 -> -0.75)
+        resultado += '-0.';
+        i += 2;
+        while (i < n) {
+          const c = texto[i];
+          if (c && /[0-9]/.test(c)) {
+            resultado += c;
+            i++;
+          } else {
+            break;
+          }
+        }
       } else if (/[a-zA-Z_]/.test(ch)) {
         let palabra = '';
-        while (i < n && /[a-zA-Z0-9_]/.test(texto[i])) {
-          palabra += texto[i];
-          i++;
+        while (i < n) {
+          const c = texto[i];
+          if (c && /[a-zA-Z0-9_]/.test(c)) {
+            palabra += c;
+            i++;
+          } else {
+            break;
+          }
         }
         const palabraLower = palabra.toLowerCase();
         if (SQF_NULL_KEYWORDS.has(palabraLower)) {
@@ -237,9 +320,20 @@ export function normalizarCadenaLoadout(raw: string): string {
       }
     } else if (estado === 'doble') {
       if (ch === '\\' && i + 1 < n) {
-        resultado += ch + texto[i + 1];
-        i += 2;
-      } else if (ch === '"' && i + 1 < n && texto[i + 1] === '"') {
+        const charEscape = texto[i + 1] ?? '';
+        if (charEscape === '"') {
+          resultado += '\\"';
+          i += 2;
+        } else if (charEscape === '\\') {
+          resultado += '\\\\';
+          i += 2;
+        } else {
+          // Rutas Arma 3 con barra simple (\a3\..., \data\bandage.paa)
+          // Se escapa la barra a \\ para que JSON.parse interprete una barra literal sin transformar \b o \t en caracteres de control
+          resultado += '\\\\' + charEscape;
+          i += 2;
+        }
+      } else if (ch === '"' && next === '"') {
         // En SQF "" dentro de "..." representa una comilla doble escapada
         resultado += '\\"';
         i += 2;
@@ -254,14 +348,18 @@ export function normalizarCadenaLoadout(raw: string): string {
     } else {
       // estado === 'simple'
       if (ch === '\\' && i + 1 < n) {
-        const next = texto[i + 1];
-        if (next === "'") {
+        const charEscape = texto[i + 1] ?? '';
+        if (charEscape === "'") {
           resultado += "'";
+          i += 2;
+        } else if (charEscape === '\\') {
+          resultado += '\\\\';
+          i += 2;
         } else {
-          resultado += '\\' + next;
+          resultado += '\\\\' + charEscape;
+          i += 2;
         }
-        i += 2;
-      } else if (ch === "'" && i + 1 < n && texto[i + 1] === "'") {
+      } else if (ch === "'" && next === "'") {
         // En SQF '' dentro de '...' representa una comilla simple literal
         resultado += "'";
         i += 2;
@@ -308,6 +406,15 @@ export function desenvolverLoadout(
     valor = structuredClone(entrada);
   }
 
+  // Si tras parsear resultó ser un string que contiene un array serializado
+  if (typeof valor === 'string' && valor.trim().startsWith('[')) {
+    try {
+      valor = JSON.parse(normalizarCadenaLoadout(valor));
+    } catch {
+      // Continuar con la validación estándar
+    }
+  }
+
   if (!Array.isArray(valor)) {
     throw new LoadoutValidationError(
       campo,
@@ -315,9 +422,9 @@ export function desenvolverLoadout(
     );
   }
 
-  // Detectar si viene envuelto como [loadout, identidad]:
-  // si length === 2 y el elemento 0 es un array de 10 elementos, está envuelto.
-  if (valor.length === 2 && Array.isArray(valor[0])) {
+  // Detectar si viene envuelto como [loadout, identidad, ...]:
+  // si tiene al menos 2 elementos y el primero es un array de 10 elementos.
+  if (valor.length >= 2 && Array.isArray(valor[0])) {
     if (valor[0].length === 10) {
       return {
         loadoutInterno: structuredClone(valor[0]),
@@ -325,10 +432,12 @@ export function desenvolverLoadout(
         identidad: structuredClone(valor[1]),
       };
     }
-    throw new LoadoutValidationError(
-      campo,
-      `el loadout envuelto tiene ${valor[0].length} índices en lugar de los 10 requeridos.`
-    );
+    if (valor.length === 2) {
+      throw new LoadoutValidationError(
+        campo,
+        `el loadout envuelto tiene ${valor[0].length} índices en lugar de los 10 requeridos.`
+      );
+    }
   }
 
   if (valor.length !== 10) {
@@ -361,9 +470,15 @@ function esContenedorExistente(contenedor: unknown): contenedor is [string, unkn
 /**
  * Calcula la clave única de agrupación de un ítem de contenedor:
  * JSON.stringify([item[0], ...item.slice(2)])
+ * Insensible a mayúsculas y minúsculas (Arma 3 case-insensitive classnames).
  */
 export function calcularClaveItem(item: unknown[]): string {
-  return JSON.stringify([item[0], ...item.slice(2)]);
+  const normalizar = (val: unknown): unknown => {
+    if (typeof val === 'string') return val.toLowerCase();
+    if (Array.isArray(val)) return val.map(normalizar);
+    return val;
+  };
+  return JSON.stringify([normalizar(item[0]), ...item.slice(2)]);
 }
 
 /**
@@ -371,7 +486,7 @@ export function calcularClaveItem(item: unknown[]): string {
  */
 export function extraerClassnameItem(item: unknown): string {
   if (Array.isArray(item) && item.length > 0) {
-    const primer = item[0];
+    const primer: unknown = item[0];
     if (typeof primer === 'string') return primer;
     if (Array.isArray(primer) && primer.length > 0 && typeof primer[0] === 'string') {
       return primer[0];
@@ -468,11 +583,15 @@ export function fusionarLoadouts(
 
     if (modo === 'reemplazar') {
       let totalUnidades = 0;
+      const clavesBase = new Set<string>();
+
       for (const item of itemsBaseClonados) {
         if (!Array.isArray(item) || item.length < 2) continue;
         const clave = calcularClaveItem(item);
+        clavesBase.add(clave);
         const classname = extraerClassnameItem(item);
         const cantidadNueva = typeof item[1] === 'number' ? item[1] : Number(item[1]) || 0;
+        if (cantidadNueva <= 0) continue;
         totalUnidades += cantidadNueva;
 
         // Comprobar si existía antes para reflejar cantidad anterior en el diff
@@ -497,16 +616,43 @@ export function fusionarLoadouts(
         });
       }
 
-      resultadoInterno[indice] = [classnameObjetivo, itemsBaseClonados];
+      // Registrar ítems eliminados: estaban en el objetivo pero no en el base que los reemplaza
+      for (const itemObj of itemsObjetivoActuales) {
+        if (!Array.isArray(itemObj) || itemObj.length < 2) continue;
+        const clave = calcularClaveItem(itemObj);
+        if (!clavesBase.has(clave)) {
+          const classname = extraerClassnameItem(itemObj);
+          const cantidadAnterior =
+            typeof itemObj[1] === 'number' ? itemObj[1] : Number(itemObj[1]) || 0;
+          cambios.push({
+            contenedor: nombre,
+            tipo: 'eliminado',
+            clave,
+            classname,
+            cantidadAnterior,
+            cantidadNueva: 0,
+            detalles: `Eliminado (-${cantidadAnterior} ${cantidadAnterior === 1 ? 'unidad' : 'unidades'})`,
+          });
+        }
+      }
+
+      const itemsFiltrados = itemsBaseClonados.filter(
+        (it) =>
+          Array.isArray(it) &&
+          it.length >= 2 &&
+          (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
+      );
+
+      resultadoInterno[indice] = [classnameObjetivo, itemsFiltrados];
 
       const txtUnidades =
         totalUnidades === 1
           ? '1 unidad establecida'
           : `${totalUnidades} unidades establecidas`;
       const txtEntradas =
-        itemsBaseClonados.length === 1
+        itemsFiltrados.length === 1
           ? '1 entrada reemplazada'
-          : `${itemsBaseClonados.length} entradas reemplazadas`;
+          : `${itemsFiltrados.length} entradas reemplazadas`;
       resumen.push(`${nombre}: ${txtUnidades} (${txtEntradas})`);
     } else {
       // Modo AÑADIR
@@ -519,10 +665,14 @@ export function fusionarLoadouts(
           continue;
         }
 
-        const clave = calcularClaveItem(itemBase);
-        const classname = extraerClassnameItem(itemBase);
         const cantidadBase =
           typeof itemBase[1] === 'number' ? itemBase[1] : Number(itemBase[1]) || 0;
+        if (cantidadBase <= 0) {
+          continue;
+        }
+
+        const clave = calcularClaveItem(itemBase);
+        const classname = extraerClassnameItem(itemBase);
 
         const indiceExistente = itemsObjetivoActuales.findIndex(
           (itemObj) =>
@@ -542,15 +692,23 @@ export function fusionarLoadouts(
           entradasSumadas += 1;
           unidadesAnadidas += cantidadBase;
 
-          cambios.push({
-            contenedor: nombre,
-            tipo: 'sumado',
-            clave,
-            classname,
-            cantidadAnterior: cantidadActual,
-            cantidadNueva,
-            detalles: `+${cantidadBase} (anterior: ${cantidadActual})`,
-          });
+          const cambioExistente = cambios.find(
+            (c) => c.contenedor === nombre && c.clave === clave
+          );
+          if (cambioExistente) {
+            cambioExistente.cantidadNueva = cantidadNueva;
+            cambioExistente.detalles = `+${cantidadNueva - (cambioExistente.cantidadAnterior ?? 0)} (anterior: ${cambioExistente.cantidadAnterior ?? 0})`;
+          } else {
+            cambios.push({
+              contenedor: nombre,
+              tipo: 'sumado',
+              clave,
+              classname,
+              cantidadAnterior: cantidadActual,
+              cantidadNueva,
+              detalles: `+${cantidadBase} (anterior: ${cantidadActual})`,
+            });
+          }
         } else {
           itemsObjetivoActuales.push(structuredClone(itemBase));
           entradasNuevas += 1;
@@ -649,7 +807,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
   let loadout: unknown[] = resultado;
   if (
     Array.isArray(resultado) &&
-    resultado.length === 2 &&
+    resultado.length >= 2 &&
     Array.isArray(resultado[0]) &&
     resultado[0].length === 10
   ) {
@@ -723,8 +881,25 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
   procesarArma(loadout[1]);
   // 2: Pistola
   procesarArma(loadout[2]);
-  // 8: Binoculares / herramienta
-  procesarArma(loadout[8]);
+
+  // 8: Prismáticos / Telémetro / Herramienta óptica
+  // En CfgRespawnInventory de Bohemia Interactive, los prismáticos pertenecen a linkedItems[]
+  const procesarPrismaticos = (binocData: unknown) => {
+    if (!Array.isArray(binocData) || binocData.length === 0) return;
+    const [bClass, , , , primaryMag] = binocData;
+    if (typeof bClass === 'string' && bClass.trim()) {
+      linkedItems.push(bClass.trim());
+    }
+    if (
+      Array.isArray(primaryMag) &&
+      primaryMag.length >= 1 &&
+      typeof primaryMag[0] === 'string' &&
+      primaryMag[0].trim()
+    ) {
+      magazines.push(primaryMag[0].trim());
+    }
+  };
+  procesarPrismaticos(loadout[8]);
 
   // 3: Uniforme
   const contUniforme = loadout[3];
@@ -797,8 +972,10 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
           }
         }
       } else if (Array.isArray(itemRaw)) {
-        // Arma almacenada en contenedor
-        procesarArma(itemRaw);
+        // Arma almacenada en contenedor: en CfgRespawnInventory se registra el classname como ítem
+        if (itemRaw.length > 0 && typeof itemRaw[0] === 'string' && itemRaw[0].trim()) {
+          items.push(itemRaw[0].trim());
+        }
       }
     }
   };

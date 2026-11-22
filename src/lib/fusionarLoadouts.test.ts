@@ -6,6 +6,7 @@ import {
   calcularClaveItem,
   extraerClassnameItem,
   normalizarCadenaLoadout,
+  desenvolverLoadout,
   generarSalidaFormateada,
 } from './fusionarLoadouts';
 
@@ -134,10 +135,9 @@ test('modo AÑADIR conserva classname del objetivo, suma claves iguales y añade
   assert.equal(cambioChemlight.cantidadNueva, 1);
 
   // No muta las entradas originales
-  assert.equal((objetivo[4] as [string, [string, number, number][]
-  ])[1].length, 1);
-  assert.equal((objetivo[4] as [string, [string, number, number][]
-  ])[1][0][1], 2);
+  const chalecoObj = objetivo[4] as [string, [string, number, number][]];
+  assert.equal(chalecoObj[1].length, 1);
+  assert.equal(chalecoObj[1][0]?.[1], 2);
 });
 
 test('detecta loadouts envueltos [loadout, identidad] y conserva envoltorio e identidad del OBJETIVO', () => {
@@ -168,7 +168,7 @@ test('parseo tolerante acepta private _x =, punto y coma final y comillas simple
   // Chaleco del base era [] -> debe haber un mensaje en informativos y 0 en avisos
   assert.equal(avisos.length, 0);
   assert.equal(informativos.length, 1);
-  assert.match(informativos[0], /Chaleco/i);
+  assert.match(informativos[0] ?? '', /Chaleco/i);
 });
 
 test('modo REEMPLAZAR sustituye lista de ítems conservando classname del contenedor objetivo y registra diff reemplazado', () => {
@@ -216,7 +216,7 @@ test('omite contenedor cuando el objetivo es [] y agrega aviso', () => {
 
   assert.deepEqual(resultado[5], []);
   assert.equal(avisos.length, 1);
-  assert.match(avisos[0], /Mochila.*objetivo/i);
+  assert.match(avisos[0] ?? '', /Mochila.*objetivo/i);
 });
 
 test('copiar casco (6) y copiar otros (0,1,2,7,8,9) sustituyen índices completos del objetivo', () => {
@@ -400,4 +400,215 @@ test('generarSalidaFormateada soporta loadout envuelto [loadout, identidad] en c
   assert.match(cfg, /class Tirador/);
   assert.match(cfg, /uniformClass = "U_B_CombatUniform_mcam";/);
   assert.match(cfg, /weapons\[\]/);
+});
+
+// ==========================================
+// NUEVOS TESTS DE ROBUSTEZ SQF (FASE 2)
+// ==========================================
+
+test('soporte de round-trip: reingesta con éxito la salida generada en formato SQF', () => {
+  const loadout = crearLoadoutBasePrueba();
+  const salidaSqf = generarSalidaFormateada(loadout, 'sqf');
+
+  // Verificar que el SQF generado tiene el formato estándar
+  assert.match(salidaSqf, /^\[player, .*\] call BIS_fnc_setUnitLoadout;$/);
+
+  // Reingestar en desenvolverLoadout
+  const desenvuelto = desenvolverLoadout(salidaSqf, 'base');
+  assert.equal(desenvuelto.loadoutInterno.length, 10);
+  assert.deepEqual(desenvuelto.loadoutInterno[0], loadout[0]);
+  assert.deepEqual(desenvuelto.loadoutInterno[3], loadout[3]);
+
+  // Reingestar directamente en fusionarLoadouts
+  const res = fusionarLoadouts(salidaSqf, salidaSqf);
+  assert.equal(res.resultado.length, 10);
+  assert.equal(res.avisos.length, 0);
+});
+
+test('desempaqueta comandos SQF variados: this, player, _unit y call CBA_fnc_setLoadout', () => {
+  const loadoutStr = JSON.stringify(crearLoadoutBasePrueba());
+
+  const casos = [
+    `[this, ${loadoutStr}] call BIS_fnc_setUnitLoadout;`,
+    `[_unit, ${loadoutStr}] call BIS_fnc_setUnitLoadout`,
+    `[player, ${loadoutStr}] call CBA_fnc_setLoadout;`,
+    `player setUnitLoadout ${loadoutStr};`,
+    `this setUnitLoadout ${loadoutStr}`,
+    `_soldado setUnitLoadout ${loadoutStr};`,
+  ];
+
+  for (const caso of casos) {
+    const desenvuelto = desenvolverLoadout(caso, 'objetivo');
+    assert.equal(desenvuelto.loadoutInterno.length, 10);
+    assert.equal(
+      (desenvuelto.loadoutInterno[6] as string),
+      'H_HelmetB'
+    );
+  }
+});
+
+test('sanea rutas internas de Arma 3 con barras invertidas simples sin crashear JSON.parse', () => {
+  const loadoutConRutas = `[
+    ["arifle_MX_F", "\\a3\\weapons_f\\acc\\acc_pointer_IR.p3d", "", "", [], [], ""],
+    [], [],
+    ["U_B_CombatUniform_mcam", [["\\a3\\characters_f\\data\\insignia.paa", 1], ["\\z\\ace\\addons\\medical\\data\\bandage.paa", 2]]],
+    [], [],
+    "H_HelmetB", "", [], ["ItemMap", "", "", "", "", ""]
+  ]`;
+
+  const desenvuelto = desenvolverLoadout(loadoutConRutas, 'base');
+  assert.equal(desenvuelto.loadoutInterno.length, 10);
+
+  const contUniforme = desenvuelto.loadoutInterno[3] as [string, [string, number][]];
+  assert.equal(contUniforme[1][0]?.[0], '\\a3\\characters_f\\data\\insignia.paa');
+  assert.equal(contUniforme[1][1]?.[0], '\\z\\ace\\addons\\medical\\data\\bandage.paa');
+});
+
+test('agrupación case-insensitive en calcularClaveItem suma ítems con mayúsculas/minúsculas diferentes', () => {
+  const base = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', [['firstaidkit', 2]]],
+    [], [], '', '', [], []
+  ];
+  const obj = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', [['FirstAidKit', 1]]],
+    [], [], '', '', [], []
+  ];
+
+  const { resultado, cambios } = fusionarLoadouts(base, obj, { uniforme: true });
+  const contUniforme = resultado[3] as [string, [string, number][]];
+
+  // Debe sumar 1 + 2 = 3 en vez de crear dos entradas
+  assert.equal(contUniforme[1].length, 1);
+  assert.equal(contUniforme[1][0]?.[1], 3);
+
+  assert.equal(cambios.length, 1);
+  assert.equal(cambios[0]?.tipo, 'sumado');
+  assert.equal(cambios[0]?.cantidadNueva, 3);
+});
+
+test('modo REEMPLAZAR registra tipo eliminado en CambioItemDiff para ítems que desaparecen del objetivo', () => {
+  const base = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', [['FirstAidKit', 2]]],
+    [], [], '', '', [], []
+  ];
+  const obj = [
+    [], [], [],
+    [
+      'U_B_CombatUniform_mcam',
+      [
+        ['FirstAidKit', 1],
+        ['ItemRadio', 1],
+        ['SmokeShell', 2, 1]
+      ]
+    ],
+    [], [], '', '', [], []
+  ];
+
+  const { resultado, cambios } = fusionarLoadouts(base, obj, {
+    modo: 'reemplazar',
+    uniforme: true,
+  });
+
+  const contUniforme = resultado[3] as [string, [string, number][]];
+  assert.equal(contUniforme[1].length, 1);
+  assert.equal(contUniforme[1][0]?.[0], 'FirstAidKit');
+  assert.equal(contUniforme[1][0]?.[1], 2);
+
+  // Debe haber 1 reemplazado (FirstAidKit) y 2 eliminados (ItemRadio, SmokeShell)
+  const reemplazados = cambios.filter((c) => c.tipo === 'reemplazado');
+  const eliminados = cambios.filter((c) => c.tipo === 'eliminado');
+
+  assert.equal(reemplazados.length, 1);
+  assert.equal(eliminados.length, 2);
+
+  const radioEliminado = eliminados.find((c) => c.classname === 'ItemRadio');
+  assert.ok(radioEliminado);
+  assert.equal(radioEliminado.cantidadAnterior, 1);
+  assert.equal(radioEliminado.cantidadNueva, 0);
+  assert.match(radioEliminado.detalles ?? '', /Eliminado/);
+});
+
+test('desempaqueta cadenas envueltas en comillas dobles procedentes de portapapeles str(getUnitLoadout)', () => {
+  const arrayLimpio = JSON.stringify(crearLoadoutBasePrueba());
+  const strClipboard = JSON.stringify(arrayLimpio); // string entrecomillado
+
+  const desenvuelto = desenvolverLoadout(strClipboard, 'base');
+  assert.equal(desenvuelto.loadoutInterno.length, 10);
+  assert.equal(desenvuelto.loadoutInterno[6], 'H_HelmetB');
+});
+
+test('CfgRespawnInventory coloca prismáticos (slot 8) en linkedItems[] y no en weapons[]', () => {
+  const loadout = [
+    ['arifle_MX_F', '', '', '', [], [], ''],
+    [], [],
+    ['U_B_CombatUniform_mcam', []],
+    [], [], '', '',
+    ['Rangefinder', '', '', '', ['Laserbatteries', 1], [], ''],
+    ['ItemMap', '', '', '', '', '']
+  ];
+
+  const cfg = generarSalidaFormateada(loadout, 'cfgRespawn', 'Scout');
+
+  // Rangefinder debe estar en linkedItems
+  assert.match(cfg, /linkedItems\[\] = \{[\s\S]*"Rangefinder"/);
+  // weapons[] no debe incluir Rangefinder
+  assert.match(cfg, /weapons\[\] = \{\s*"arifle_MX_F"\s*\};/);
+  // La batería del telémetro debe estar en magazines[]
+  assert.match(cfg, /magazines\[\] = \{[\s\S]*"Laserbatteries"/);
+});
+
+test('normalizarCadenaLoadout soporta números decimales SQF sin cero inicial y comas finales redundantes', () => {
+  const sqfDecimales = `[
+    ["arifle_MX_F", "", "", "", [], [], ""],
+    [], [],
+    ["U_B_CombatUniform_mcam", [["ItemCompass", 1, .75], ["ItemWatch", 1, -.25], ]],
+    [], [], "", "", [], []
+  ]`;
+
+  const norm = normalizarCadenaLoadout(sqfDecimales);
+  const parsed = JSON.parse(norm);
+
+  assert.equal(parsed[3][1][0][2], 0.75);
+  assert.equal(parsed[3][1][1][2], -0.25);
+});
+
+test('soporta palabras clave SQF nulas adicionales: configNull, scriptNull, teamMemberNull', () => {
+  const sqfNullExt = `[
+    ["arifle_MX_F", configNull, scriptNull, teamMemberNull, [], [], ""],
+    [], [], [], [], [], "", "", [], []
+  ]`;
+
+  const norm = normalizarCadenaLoadout(sqfNullExt);
+  const parsed = JSON.parse(norm);
+
+  assert.equal(parsed[0][1], null);
+  assert.equal(parsed[0][2], null);
+  assert.equal(parsed[0][3], null);
+});
+
+test('filtra defensivamente ítems con cantidad menor o igual a cero', () => {
+  const base = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', [['FirstAidKit', 0], ['Medikit', -1], ['Chemlight_blue', 2]]],
+    [], [], '', '', [], []
+  ];
+  const obj = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', []],
+    [], [], '', '', [], []
+  ];
+
+  const { resultado, cambios } = fusionarLoadouts(base, obj, { uniforme: true });
+  const contUniforme = resultado[3] as [string, [string, number][]];
+
+  // Solo Chemlight_blue debe añadirse
+  assert.equal(contUniforme[1].length, 1);
+  assert.equal(contUniforme[1][0]?.[0], 'Chemlight_blue');
+  assert.equal(contUniforme[1][0]?.[1], 2);
+
+  assert.equal(cambios.length, 1);
+  assert.equal(cambios[0]?.classname, 'Chemlight_blue');
 });

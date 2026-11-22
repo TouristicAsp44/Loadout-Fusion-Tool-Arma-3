@@ -18,6 +18,7 @@ import {
   escribirHistorialLocal,
   fusionarHistorialImportado,
   filtrarHistorial,
+  exportarHistorialJson,
 } from '../lib/historialStorage';
 
 interface PanelHistorialProps {
@@ -55,7 +56,7 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
     }
     feedbackTimerRef.current = window.setTimeout(() => {
       setFeedbackHistorial(null);
-    }, 4000);
+    }, 4500);
   };
 
   // Filtrado de historial reactivo en tiempo real
@@ -79,7 +80,7 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
       return;
     }
 
-    const { lista, estado } = guardarEnHistorial(historial, {
+    const { lista, estado, guardadoEnStorage } = guardarEnHistorial(historial, {
       nombre: limpio,
       base: baseActual,
       objetivo: objetivoActual,
@@ -87,27 +88,38 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
     });
 
     onActualizarHistorial(lista);
-    if (estado === 'actualizada') {
-      mostrarFeedback('ok', `Actualizada: "${limpio}"`);
+    if (!guardadoEnStorage) {
+      mostrarFeedback(
+        'error',
+        `Configuración "${limpio}" retenida solo en sesión temporal (el almacenamiento local está bloqueado o sin cuota).`
+      );
+    } else if (estado === 'actualizada') {
+      mostrarFeedback('ok', `Actualizada en almacenamiento: "${limpio}"`);
     } else {
-      mostrarFeedback('ok', `Configuración "${limpio}" guardada`);
+      mostrarFeedback('ok', `Configuración "${limpio}" guardada en almacenamiento.`);
     }
   };
 
   const manejarClickEliminar = (id: string) => {
     if (confirmandoId === id) {
       const nuevaLista = historial.filter((item) => item.id !== id);
-      escribirHistorialLocal(nuevaLista);
+      const guardado = escribirHistorialLocal(nuevaLista);
       onActualizarHistorial(nuevaLista);
       setConfirmandoId(null);
-      mostrarFeedback('ok', 'Configuración eliminada del historial.');
+      if (!guardado) {
+        mostrarFeedback('error', 'Eliminada de la sesión (almacenamiento local no disponible).');
+      } else {
+        mostrarFeedback('ok', 'Configuración eliminada del historial.');
+      }
     } else {
       setConfirmandoId(id);
     }
   };
 
   const manejarExportar = () => {
-    const contenido = JSON.stringify(historial, null, 2);
+    const contenido = typeof exportarHistorialJson === 'function'
+      ? exportarHistorialJson(historial)
+      : JSON.stringify(historial, null, 2);
     const blob = new Blob([contenido], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const enlace = document.createElement('a');
@@ -117,7 +129,7 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
     enlace.click();
     document.body.removeChild(enlace);
     URL.revokeObjectURL(url);
-    mostrarFeedback('ok', 'Historial exportado correctamente.');
+    mostrarFeedback('ok', 'Historial exportado correctamente (formato JSON v1).');
   };
 
   const manejarArchivoImportado = async (
@@ -133,10 +145,17 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
         mostrarFeedback('error', resultado.error);
       } else {
         onActualizarHistorial(resultado.lista);
-        mostrarFeedback(
-          'ok',
-          `Historial importado y fusionado (${resultado.importadas} entradas procesadas).`
-        );
+        if (!resultado.guardadoEnStorage) {
+          mostrarFeedback(
+            'error',
+            `Historial importado en sesión (${resultado.importadas} entradas), pero no se pudo persistir en almacenamiento local.`
+          );
+        } else {
+          mostrarFeedback(
+            'ok',
+            `Historial importado y persistido (${resultado.importadas} entradas procesadas).`
+          );
+        }
       }
     } catch {
       mostrarFeedback(
@@ -169,38 +188,38 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
   return (
     <section
       aria-labelledby="titulo-historial"
-      className="bg-[#1C1F25] border border-[#2E333B] rounded-[8px] p-5 flex flex-col gap-4"
+      className="bg-surface border border-border rounded-[8px] p-5 flex flex-col gap-4"
     >
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h2
             id="titulo-historial"
-            className="text-base font-semibold text-[#E6E8EB]"
+            className="text-base font-semibold text-text tracking-tight"
           >
             Historial de configuraciones
           </h2>
-          <p className="text-xs text-[#9AA3AE] mt-0.5 tabular-nums">
+          <p className="text-xs text-muted mt-0.5 tabular-nums">
             Guarda ambos loadouts, opciones y modo en tu navegador ({historial.length}/{MAX_HISTORIAL} guardadas)
           </p>
         </div>
 
-        {/* Botones Exportar e Importar */}
+        {/* Botones Exportar e Importar con min-h-[44px] */}
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={manejarExportar}
-            className="min-h-[44px] px-4 py-2 rounded-[8px] bg-[#14161A] border border-[#2E333B] text-sm font-medium text-[#E6E8EB] hover:border-[#8A9A5B] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+            className="min-h-[44px] px-4 py-2 rounded-[8px] bg-bg border border-border text-sm font-medium text-text hover:border-accent inline-flex items-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Download className="w-4 h-4 text-[#9AA3AE]" aria-hidden="true" />
+            <Download className="w-4 h-4 text-muted" aria-hidden="true" />
             <span>Exportar historial</span>
           </button>
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[44px] px-4 py-2 rounded-[8px] bg-[#14161A] border border-[#2E333B] text-sm font-medium text-[#E6E8EB] hover:border-[#8A9A5B] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+            className="min-h-[44px] px-4 py-2 rounded-[8px] bg-bg border border-border text-sm font-medium text-text hover:border-accent inline-flex items-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Upload className="w-4 h-4 text-[#9AA3AE]" aria-hidden="true" />
+            <Upload className="w-4 h-4 text-muted" aria-hidden="true" />
             <span>Importar historial</span>
           </button>
           <label htmlFor="input-importar-historial" className="sr-only">
@@ -225,7 +244,7 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
         <div className="flex-1 flex flex-col gap-1.5">
           <label
             htmlFor="historial-nombre"
-            className="text-sm font-medium text-[#E6E8EB]"
+            className="text-sm font-medium text-text"
           >
             Nombre de la configuración
           </label>
@@ -235,13 +254,13 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
             value={nombreConfig}
             onChange={(e) => setNombreConfig(e.target.value)}
             placeholder="Ej. Kit médico de escuadra + fusilero CTRG"
-            className="min-h-[44px] w-full bg-[#14161A] border border-[#2E333B] rounded-[8px] px-3.5 py-2 text-sm text-[#E6E8EB] placeholder:text-[#9AA3AE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+            className="min-h-[44px] w-full bg-bg border border-border rounded-[8px] px-3.5 py-2 text-sm text-text placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
         </div>
 
         <button
           type="submit"
-          className="min-h-[44px] px-5 py-2 rounded-[8px] bg-[#8A9A5B] text-[#14161A] text-sm font-semibold hover:brightness-110 inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+          className="min-h-[44px] px-5 py-2 rounded-[8px] bg-accent text-accent-contrast text-sm font-semibold hover:brightness-110 inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shadow-sm"
         >
           <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Guardar configuración</span>
@@ -253,7 +272,7 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
           <div className="relative flex-1">
             <Search
-              className="w-4 h-4 text-[#9AA3AE] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -262,23 +281,23 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar configuración por nombre..."
               aria-label="Buscar configuración por nombre"
-              className="w-full bg-[#14161A] border border-[#2E333B] rounded-[8px] pl-9 pr-9 py-2 text-sm text-[#E6E8EB] placeholder:text-[#9AA3AE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+              className="min-h-[44px] w-full bg-bg border border-border rounded-[8px] pl-9 pr-11 py-2 text-sm text-text placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
             {busqueda && (
               <button
                 type="button"
                 onClick={() => setBusqueda('')}
-                aria-label="Limpiar búsqueda"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#9AA3AE] hover:text-[#E6E8EB] focus:outline-none cursor-pointer"
+                aria-label="Limpiar búsqueda en el historial"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 p-2 text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
-          <div className="text-xs text-[#9AA3AE] tabular-nums shrink-0">
+          <div className="text-xs text-muted tabular-nums shrink-0 font-mono">
             {busqueda.trim() ? (
               <span>
-                Mostrando <strong className="text-[#86EFAC] font-semibold">{historialFiltrado.length}</strong> de {historial.length} configuraciones
+                Mostrando <strong className="text-ok font-semibold">{historialFiltrado.length}</strong> de {historial.length} configuraciones
               </span>
             ) : (
               <span>{historial.length} configuraciones registradas</span>
@@ -294,8 +313,8 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
           aria-live="polite"
           className={`rounded-[8px] px-3.5 py-2.5 text-sm flex items-center gap-2 border ${
             feedbackHistorial.tipo === 'error'
-              ? 'bg-[#14161A] border-[#F87171] text-[#F87171]'
-              : 'bg-[#14161A] border-[#86EFAC]/50 text-[#86EFAC]'
+              ? 'bg-bg border-error text-error'
+              : 'bg-bg border-ok/50 text-ok'
           }`}
         >
           {feedbackHistorial.tipo === 'error' ? (
@@ -309,16 +328,16 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
 
       {/* Lista de configuraciones filtradas */}
       {historial.length === 0 ? (
-        <div className="bg-[#14161A] border border-[#2E333B] rounded-[8px] p-6 text-center text-sm text-[#9AA3AE]">
+        <div className="bg-bg border border-border rounded-[8px] p-6 text-center text-sm text-muted">
           Aún no hay configuraciones guardadas
         </div>
       ) : historialFiltrado.length === 0 ? (
-        <div className="bg-[#14161A] border border-[#2E333B] rounded-[8px] p-6 text-center text-sm text-[#9AA3AE] flex flex-col items-center gap-2">
+        <div className="bg-bg border border-border rounded-[8px] p-6 text-center text-sm text-muted flex flex-col items-center gap-2">
           <span>No se encontraron configuraciones que coincidan con &quot;{busqueda}&quot;</span>
           <button
             type="button"
             onClick={() => setBusqueda('')}
-            className="text-xs text-[#8A9A5B] hover:underline cursor-pointer"
+            className="text-xs text-accent hover:underline cursor-pointer"
           >
             Limpiar filtro de búsqueda
           </button>
@@ -326,20 +345,20 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
       ) : (
         <ul
           aria-label="Lista de configuraciones guardadas"
-          className="max-h-[560px] overflow-y-auto divide-y divide-[#2E333B] border border-[#2E333B] rounded-[8px] bg-[#14161A]"
+          className="max-h-[560px] overflow-y-auto divide-y divide-border border border-border rounded-[8px] bg-bg"
         >
           {historialFiltrado.map((item) => {
             const pidiendoConfirmacion = confirmandoId === item.id;
             return (
               <li
                 key={item.id}
-                className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[#1C1F25]/60 transition-colors"
+                className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-surface/60 transition-colors"
               >
                 <div className="flex flex-col gap-0.5 min-w-0">
-                  <span className="text-sm font-semibold text-[#E6E8EB] truncate">
+                  <span className="text-sm font-semibold text-text truncate">
                     {item.nombre}
                   </span>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA3AE] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
                     <span>{formatearFechaLocal(item.fechaIso)}</span>
                     <span aria-hidden="true">·</span>
                     <span>
@@ -357,9 +376,9 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
                       mostrarFeedback('ok', `Configuración "${item.nombre}" cargada.`);
                     }}
                     aria-label={`Cargar ${item.nombre}`}
-                    className="min-h-[44px] px-3.5 py-2 rounded-[8px] bg-[#1C1F25] border border-[#2E333B] text-sm font-medium text-[#E6E8EB] hover:border-[#8A9A5B] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B]"
+                    className="min-h-[44px] px-3.5 py-2 rounded-[8px] bg-surface border border-border text-sm font-medium text-text hover:border-accent inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <FolderOpen className="w-4 h-4 text-[#8A9A5B]" aria-hidden="true" />
+                    <FolderOpen className="w-4 h-4 text-accent" aria-hidden="true" />
                     <span>Cargar</span>
                   </button>
 
@@ -376,10 +395,10 @@ export const PanelHistorial: React.FC<PanelHistorialProps> = ({
                         ? `Confirmar eliminar ${item.nombre}`
                         : `Eliminar ${item.nombre}`
                     }
-                    className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] ${
+                    className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       pidiendoConfirmacion
-                        ? 'bg-[#F87171] border-[#F87171] text-[#14161A] font-semibold'
-                        : 'bg-[#1C1F25] border-[#2E333B] text-[#F87171] hover:border-[#F87171]'
+                        ? 'bg-error border-error text-bg font-semibold shadow-sm'
+                        : 'bg-surface border-border text-error hover:border-error'
                     }`}
                   >
                     <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />

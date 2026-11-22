@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Copy, Check, AlertTriangle, CheckCircle2, Info, Layers } from 'lucide-react';
+import { Copy, Check, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import {
   ResultadoFusion,
   type FormatoSalida,
@@ -104,7 +104,7 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
   return (
     <section
       aria-labelledby="label-loadout-resultado"
-      className="bg-[#1C1F25] border border-[#2E333B] rounded-[8px] p-5 flex flex-col gap-4"
+      className="bg-surface border border-border rounded-[8px] p-5 flex flex-col gap-4"
     >
       {/* Región accesible en vivo para lectores de pantalla */}
       <div
@@ -117,20 +117,21 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <label
+        <h2
           id="label-loadout-resultado"
-          htmlFor="loadout-resultado"
-          className="text-base font-semibold text-[#E6E8EB] flex items-center gap-2"
+          className="text-base font-semibold text-text flex items-center gap-2"
         >
-          <span>Loadout Resultante</span>
-        </label>
+          <label htmlFor="loadout-resultado" className="cursor-pointer">
+            Loadout Resultante
+          </label>
+        </h2>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Selector de formatos de exportación */}
+          {/* Selector de formatos de exportación con min-h-[44px] */}
           <div
             role="group"
             aria-label="Formato de exportación del resultado"
-            className="inline-flex bg-[#14161A] border border-[#2E333B] rounded-[8px] p-1 gap-1 flex-wrap"
+            className="inline-flex bg-bg border border-border rounded-[8px] p-1 gap-1 flex-wrap"
           >
             {OPCIONES_FORMATO.map((opc) => {
               const activo = formato === opc.id;
@@ -141,10 +142,10 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
                   aria-pressed={activo}
                   title={opc.descripcion}
                   onClick={() => setFormato(opc.id)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-[6px] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-[6px] text-xs sm:text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     activo
-                      ? 'bg-[#8A9A5B] text-[#14161A] font-semibold'
-                      : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                      : 'text-muted hover:text-text'
                   }`}
                 >
                   {opc.etiqueta}
@@ -153,18 +154,18 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
             })}
           </div>
 
-          {/* Botón Copiar */}
+          {/* Botón Copiar con feedback táctil */}
           <button
             type="button"
             onClick={manejarCopiar}
             disabled={!textoResultado}
             aria-label={copiado ? 'Loadout copiado al portapapeles' : 'Copiar loadout resultante'}
-            className={`min-h-[44px] px-4 py-2 rounded-[8px] text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] ${
+            className={`min-h-[44px] px-4 py-2 rounded-[8px] text-sm font-semibold inline-flex items-center gap-2 transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               !textoResultado
-                ? 'bg-[#14161A] border border-[#2E333B] text-[#9AA3AE] opacity-50 cursor-not-allowed'
+                ? 'bg-bg border border-border text-muted opacity-50 cursor-not-allowed'
                 : copiado
-                  ? 'bg-[#86EFAC] text-[#14161A]'
-                  : 'bg-[#8A9A5B] text-[#14161A] hover:brightness-110 cursor-pointer'
+                  ? 'bg-ok text-accent-contrast'
+                  : 'bg-accent text-accent-contrast hover:brightness-110 cursor-pointer shadow-sm active:brightness-95'
             }`}
           >
             {copiado ? (
@@ -191,16 +192,8 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
           rows={6}
           value={textoResultado}
           placeholder="El resultado aparecerá aquí al completar ambos loadouts válidos"
-          className="w-full bg-[#14161A] border border-[#2E333B] rounded-[8px] p-3.5 font-mono text-xs sm:text-sm text-[#E6E8EB] placeholder:text-[#9AA3AE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] resize-y"
+          className="w-full bg-bg border border-border rounded-[8px] p-3.5 font-mono text-xs sm:text-sm text-text placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent resize-y"
         />
-        {!textoResultado && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none sr-only"
-          >
-            El resultado aparecerá aquí
-          </div>
-        )}
       </div>
 
       {/* Resumen por contenedor, Avisos e Informativos */}
@@ -210,21 +203,21 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
           fusion.informativos.length > 0) && (
           <div
             aria-live="polite"
-            className="flex flex-col gap-3 pt-3 border-t border-[#2E333B]"
+            className="flex flex-col gap-3 pt-3 border-t border-border"
           >
             {fusion.resumen.length > 0 && (
               <div className="flex flex-col gap-2">
-                <h3 className="text-xs font-semibold text-[#9AA3AE] tracking-wide">
+                <h3 className="text-xs font-semibold text-muted tracking-wide uppercase">
                   Resumen de fusión por contenedor
                 </h3>
                 <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2">
                   {fusion.resumen.map((linea, idx) => (
                     <li
                       key={idx}
-                      className="py-1 text-sm text-[#E6E8EB] flex items-start gap-2 tabular-nums"
+                      className="py-1 text-sm text-text flex items-start gap-2 tabular-nums"
                     >
                       <CheckCircle2
-                        className="w-4 h-4 text-[#86EFAC] shrink-0 mt-0.5"
+                        className="w-4 h-4 text-ok shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span>{linea}</span>
@@ -235,18 +228,18 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
             )}
 
             {fusion.avisos.length > 0 && (
-              <div className="flex flex-col gap-2 pt-2 border-t border-[#2E333B]/60">
-                <h3 className="text-xs font-semibold text-[#FBBF24] tracking-wide">
+              <div className="flex flex-col gap-2 pt-2 border-t border-border/60">
+                <h3 className="text-xs font-semibold text-warn tracking-wide uppercase">
                   Avisos de omisión
                 </h3>
                 <ul className="flex flex-col gap-1.5">
                   {fusion.avisos.map((aviso, idx) => (
                     <li
                       key={idx}
-                      className="py-1 text-sm text-[#FBBF24] flex items-start gap-2"
+                      className="py-1 text-sm text-warn flex items-start gap-2"
                     >
                       <AlertTriangle
-                        className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5"
+                        className="w-4 h-4 text-warn shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span>{aviso}</span>
@@ -257,18 +250,18 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
             )}
 
             {fusion.informativos.length > 0 && (
-              <div className="flex flex-col gap-2 pt-2 border-t border-[#2E333B]/60">
-                <h3 className="text-xs font-semibold text-[#9AA3AE] tracking-wide">
+              <div className="flex flex-col gap-2 pt-2 border-t border-border/60">
+                <h3 className="text-xs font-semibold text-muted tracking-wide uppercase">
                   Sin cambios
                 </h3>
                 <ul className="flex flex-col gap-1.5">
                   {fusion.informativos.map((infoMsg, idx) => (
                     <li
                       key={idx}
-                      className="py-1 text-sm text-[#9AA3AE] flex items-start gap-2"
+                      className="py-1 text-sm text-muted flex items-start gap-2"
                     >
                       <Info
-                        className="w-4 h-4 text-[#9AA3AE] shrink-0 mt-0.5"
+                        className="w-4 h-4 text-muted shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                       <span>{infoMsg}</span>

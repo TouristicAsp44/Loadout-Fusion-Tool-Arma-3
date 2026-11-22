@@ -1,6 +1,6 @@
 {
   "name": "Loadout Fusion Tool — Arma 3",
-  "description": "Añade o reemplaza los ítems de un loadout base en los contenedores de un loadout objetivo para Arma 3.",
+  "description": "Herramienta táctica offline para fusionar, sumar o reemplazar ítems entre loadouts de Arma 3 preservando contenedores y accesorios.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

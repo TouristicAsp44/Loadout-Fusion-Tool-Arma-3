@@ -26,31 +26,38 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
   return (
     <section
       aria-labelledby="titulo-opciones"
-      className="bg-[#1C1F25] border border-[#2E333B] rounded-[8px] p-5"
+      className="bg-surface border border-border rounded-[8px] p-5 flex flex-col gap-5"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <h2
+        id="titulo-opciones"
+        className="text-base font-semibold text-text tracking-tight flex items-center gap-2"
+      >
+        <span>Parámetros de Fusión y Contenedores</span>
+      </h2>
+
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
         {/* Selector de Modo: Añadir / Reemplazar */}
         <div className="flex flex-col gap-2">
           <span
-            id="titulo-opciones"
-            className="text-sm font-semibold text-[#E6E8EB]"
+            id="etiqueta-modo-operacion"
+            className="text-xs font-semibold text-muted uppercase tracking-wider"
           >
-            Modo de operación en contenedores
+            Modo de operación
           </span>
           <div
             role="group"
-            aria-labelledby="titulo-opciones"
-            className="inline-flex bg-[#14161A] border border-[#2E333B] rounded-[8px] p-1 gap-1 self-start"
+            aria-labelledby="etiqueta-modo-operacion"
+            className="inline-flex bg-bg border border-border rounded-[8px] p-1 gap-1 self-start"
           >
             <button
               id="selector-modo-anadir"
               type="button"
               aria-pressed={opciones.modo === 'añadir'}
               onClick={() => cambiarModo('añadir')}
-              className={`min-h-[44px] px-4 py-2 rounded-[6px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] ${
+              className={`min-h-[44px] px-4 py-2 rounded-[6px] text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 opciones.modo === 'añadir'
-                  ? 'bg-[#8A9A5B] text-[#14161A]'
-                  : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-accent text-accent-contrast shadow-sm'
+                  : 'text-muted hover:text-text'
               }`}
             >
               Añadir
@@ -60,10 +67,10 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
               type="button"
               aria-pressed={opciones.modo === 'reemplazar'}
               onClick={() => cambiarModo('reemplazar')}
-              className={`min-h-[44px] px-4 py-2 rounded-[6px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] ${
+              className={`min-h-[44px] px-4 py-2 rounded-[6px] text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 opciones.modo === 'reemplazar'
-                  ? 'bg-[#8A9A5B] text-[#14161A]'
-                  : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-accent text-accent-contrast shadow-sm'
+                  : 'text-muted hover:text-text'
               }`}
             >
               Reemplazar
@@ -73,16 +80,17 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
 
         {/* Checkboxes de Contenedores (3, 4, 5) */}
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-[#E6E8EB]">
-            Contenedores objetivo (conservan classname)
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Contenedores objetivo (conservan clase base)
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <label
               htmlFor="chk-uniforme"
-              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-colors whitespace-nowrap shrink-0 focus-within:ring-2 focus-within:ring-[#8A9A5B] ${
+              title="Slot 3: Contenedor de uniforme personal"
+              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.uniforme
-                  ? 'bg-[#14161A] border-[#8A9A5B] text-[#E6E8EB]'
-                  : 'bg-[#14161A]/60 border-[#2E333B] text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-bg border-accent text-text'
+                  : 'bg-bg/60 border-border text-muted hover:text-text'
               }`}
             >
               <input
@@ -90,17 +98,19 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
                 type="checkbox"
                 checked={opciones.uniforme}
                 onChange={() => toggleCampo('uniforme')}
-                className="w-4 h-4 accent-[#8A9A5B] rounded cursor-pointer focus:outline-none"
+                className="w-4 h-4 accent-accent rounded cursor-pointer focus:outline-none"
               />
-              <span>Uniforme (3)</span>
+              <span className="font-mono text-xs text-accent font-semibold">[UNI]</span>
+              <span>Uniforme (Slot 3)</span>
             </label>
 
             <label
               htmlFor="chk-chaleco"
-              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-colors whitespace-nowrap shrink-0 focus-within:ring-2 focus-within:ring-[#8A9A5B] ${
+              title="Slot 4: Contenedor táctico de chaleco o armadura"
+              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.chaleco
-                  ? 'bg-[#14161A] border-[#8A9A5B] text-[#E6E8EB]'
-                  : 'bg-[#14161A]/60 border-[#2E333B] text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-bg border-accent text-text'
+                  : 'bg-bg/60 border-border text-muted hover:text-text'
               }`}
             >
               <input
@@ -108,17 +118,19 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
                 type="checkbox"
                 checked={opciones.chaleco}
                 onChange={() => toggleCampo('chaleco')}
-                className="w-4 h-4 accent-[#8A9A5B] rounded cursor-pointer focus:outline-none"
+                className="w-4 h-4 accent-accent rounded cursor-pointer focus:outline-none"
               />
-              <span>Chaleco (4)</span>
+              <span className="font-mono text-xs text-accent font-semibold">[VST]</span>
+              <span>Chaleco (Slot 4)</span>
             </label>
 
             <label
               htmlFor="chk-mochila"
-              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-colors whitespace-nowrap shrink-0 focus-within:ring-2 focus-within:ring-[#8A9A5B] ${
+              title="Slot 5: Contenedor de mochila de transporte"
+              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.mochila
-                  ? 'bg-[#14161A] border-[#8A9A5B] text-[#E6E8EB]'
-                  : 'bg-[#14161A]/60 border-[#2E333B] text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-bg border-accent text-text'
+                  : 'bg-bg/60 border-border text-muted hover:text-text'
               }`}
             >
               <input
@@ -126,25 +138,27 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
                 type="checkbox"
                 checked={opciones.mochila}
                 onChange={() => toggleCampo('mochila')}
-                className="w-4 h-4 accent-[#8A9A5B] rounded cursor-pointer focus:outline-none"
+                className="w-4 h-4 accent-accent rounded cursor-pointer focus:outline-none"
               />
-              <span>Mochila (5)</span>
+              <span className="font-mono text-xs text-accent font-semibold">[BPK]</span>
+              <span>Mochila (Slot 5)</span>
             </label>
           </div>
         </div>
 
         {/* Opciones extra: Casco y Otros */}
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-[#E6E8EB]">
-            Sustitución directa de índices (opcional)
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">
+            Sustitución directa de equipamiento
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <label
               htmlFor="chk-casco"
-              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-colors whitespace-nowrap shrink-0 focus-within:ring-2 focus-within:ring-[#8A9A5B] ${
+              title="Slot 6: Casco táctico o prenda de cabeza"
+              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.copiarCasco
-                  ? 'bg-[#14161A] border-[#8A9A5B] text-[#E6E8EB]'
-                  : 'bg-[#14161A]/60 border-[#2E333B] text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-bg border-accent text-text'
+                  : 'bg-bg/60 border-border text-muted hover:text-text'
               }`}
             >
               <input
@@ -152,17 +166,19 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
                 type="checkbox"
                 checked={opciones.copiarCasco}
                 onChange={() => toggleCampo('copiarCasco')}
-                className="w-4 h-4 accent-[#8A9A5B] rounded cursor-pointer focus:outline-none"
+                className="w-4 h-4 accent-accent rounded cursor-pointer focus:outline-none"
               />
-              <span>Copiar casco (6)</span>
+              <span className="font-mono text-xs text-accent font-semibold">[HEL]</span>
+              <span>Copiar casco (Slot 6)</span>
             </label>
 
             <label
               htmlFor="chk-otros"
-              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-colors whitespace-nowrap shrink-0 focus-within:ring-2 focus-within:ring-[#8A9A5B] ${
+              title="Slots 0: Primaria, 1: Secundaria/Lanzador, 2: Pistola, 7: Gafas, 8: Prismáticos, 9: Asignados (Mapa/GPS/Radio)"
+              className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.copiarOtros
-                  ? 'bg-[#14161A] border-[#8A9A5B] text-[#E6E8EB]'
-                  : 'bg-[#14161A]/60 border-[#2E333B] text-[#9AA3AE] hover:text-[#E6E8EB]'
+                  ? 'bg-bg border-accent text-text'
+                  : 'bg-bg/60 border-border text-muted hover:text-text'
               }`}
             >
               <input
@@ -170,9 +186,10 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
                 type="checkbox"
                 checked={opciones.copiarOtros}
                 onChange={() => toggleCampo('copiarOtros')}
-                className="w-4 h-4 accent-[#8A9A5B] rounded cursor-pointer focus:outline-none"
+                className="w-4 h-4 accent-accent rounded cursor-pointer focus:outline-none"
               />
-              <span>Copiar otros (0,1,2,7,8,9)</span>
+              <span className="font-mono text-xs text-accent font-semibold">[WPN/ASN]</span>
+              <span>Copiar otros (Slots 0,1,2,7,8,9)</span>
             </label>
           </div>
         </div>

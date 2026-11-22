@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Package, Shield, Shirt, ChevronDown, ChevronRight, Layers, Filter } from 'lucide-react';
+import { Package, Shield, Shirt, ChevronDown, ChevronRight, Layers, Filter, Search, X } from 'lucide-react';
 import type { CambioItemDiff } from '../lib/fusionarLoadouts';
 
 export interface VisorDiffProps {
@@ -17,6 +17,7 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
 }) => {
   const [abierto, setAbierto] = useState<boolean>(defaultAbierto);
   const [filtro, setFiltro] = useState<FiltroContenedor>('todos');
+  const [busqueda, setBusqueda] = useState<string>('');
 
   const totalCambios = cambios.length;
 
@@ -36,32 +37,50 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
 
   const contenedoresFiltrados = useMemo(() => {
     const lista: Array<{ nombre: 'Uniforme' | 'Chaleco' | 'Mochila'; items: CambioItemDiff[] }> = [];
+    const query = busqueda.trim().toLowerCase();
+
+    const filtrarItems = (items: CambioItemDiff[]) => {
+      if (!query) return items;
+      return items.filter(
+        (it) =>
+          it.classname.toLowerCase().includes(query) ||
+          (it.detalles && it.detalles.toLowerCase().includes(query))
+      );
+    };
+
     if (filtro === 'todos' || filtro === 'Uniforme') {
-      if (gruposPorContenedor.Uniforme.length > 0) {
-        lista.push({ nombre: 'Uniforme', items: gruposPorContenedor.Uniforme });
+      const items = filtrarItems(gruposPorContenedor.Uniforme);
+      if (items.length > 0) {
+        lista.push({ nombre: 'Uniforme', items });
       }
     }
     if (filtro === 'todos' || filtro === 'Chaleco') {
-      if (gruposPorContenedor.Chaleco.length > 0) {
-        lista.push({ nombre: 'Chaleco', items: gruposPorContenedor.Chaleco });
+      const items = filtrarItems(gruposPorContenedor.Chaleco);
+      if (items.length > 0) {
+        lista.push({ nombre: 'Chaleco', items });
       }
     }
     if (filtro === 'todos' || filtro === 'Mochila') {
-      if (gruposPorContenedor.Mochila.length > 0) {
-        lista.push({ nombre: 'Mochila', items: gruposPorContenedor.Mochila });
+      const items = filtrarItems(gruposPorContenedor.Mochila);
+      if (items.length > 0) {
+        lista.push({ nombre: 'Mochila', items });
       }
     }
     return lista;
-  }, [filtro, gruposPorContenedor]);
+  }, [filtro, gruposPorContenedor, busqueda]);
+
+  const totalMostrados = useMemo(() => {
+    return contenedoresFiltrados.reduce((acc, c) => acc + c.items.length, 0);
+  }, [contenedoresFiltrados]);
 
   const renderIconoContenedor = (nombre: 'Uniforme' | 'Chaleco' | 'Mochila') => {
     switch (nombre) {
       case 'Uniforme':
-        return <Shirt className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />;
+        return <Shirt className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
       case 'Chaleco':
-        return <Shield className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />;
+        return <Shield className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
       case 'Mochila':
-        return <Package className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />;
+        return <Package className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
     }
   };
 
@@ -69,7 +88,7 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
     if (cambio.tipo === 'añadido') {
       return (
         <span
-          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-[#86EFAC]/15 text-[#86EFAC] border border-[#86EFAC]/30 whitespace-nowrap"
+          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-ok/15 text-ok border border-ok/30 whitespace-nowrap"
           title={`Añadido: +${cambio.cantidadNueva} unidad(es)`}
         >
           Añadido (+{cambio.cantidadNueva})
@@ -81,16 +100,27 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
       const a = cambio.cantidadNueva;
       return (
         <span
-          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-[#FBBF24]/15 text-[#FBBF24] border border-[#FBBF24]/30 whitespace-nowrap"
+          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-warn/15 text-warn border border-warn/30 whitespace-nowrap"
           title={`Cantidad sumada de ${de} a ${a}`}
         >
           Sumado (de {de} a {a})
         </span>
       );
     }
+    if (cambio.tipo === 'eliminado') {
+      const cantidad = cambio.cantidadAnterior ?? 1;
+      return (
+        <span
+          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-error/15 text-error border border-error/30 whitespace-nowrap"
+          title={`Eliminado del objetivo: -${cantidad} unidad(es)`}
+        >
+          Eliminado (-{cantidad})
+        </span>
+      );
+    }
     return (
       <span
-        className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-[#8A9A5B]/20 text-[#8A9A5B] border border-[#8A9A5B]/40 whitespace-nowrap"
+        className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-accent/20 text-text border border-accent/40 whitespace-nowrap"
         title="Contenedor reemplazado"
       >
         Reemplazado
@@ -100,45 +130,45 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
 
   return (
     <div
-      className={`border border-[#2E333B] bg-[#1C1F25] rounded-[8px] overflow-hidden ${className}`}
+      className={`border border-border bg-surface rounded-[8px] overflow-hidden ${className}`}
       data-testid="visor-diff"
     >
       {/* Encabezado colapsable */}
-      <div className="flex items-center justify-between p-3.5 sm:px-4 bg-[#14161A]/40 border-b border-[#2E333B]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 sm:px-4 bg-bg/50 border-b border-border gap-3">
         <button
           type="button"
           onClick={() => setAbierto(!abierto)}
           aria-expanded={abierto}
           aria-controls="diff-content"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#E6E8EB] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A5B] rounded-[4px] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-text hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-[4px] cursor-pointer self-start sm:self-auto min-h-[44px]"
         >
           {abierto ? (
-            <ChevronDown className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />
+            <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
           )}
-          <Layers className="w-4 h-4 text-[#8A9A5B] shrink-0" aria-hidden="true" />
+          <Layers className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
           <span>Diferencial de ítems (Diff visual)</span>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-[#14161A] border border-[#2E333B] text-[#9AA3AE] tabular-nums font-mono">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-bg border border-border text-muted tabular-nums font-mono">
             {totalCambios} {totalCambios === 1 ? 'cambio' : 'cambios'}
           </span>
         </button>
 
         {abierto && totalCambios > 0 && (
-          <div className="flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5 text-[#9AA3AE] hidden sm:inline-block" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter className="w-3.5 h-3.5 text-muted hidden sm:inline-block" aria-hidden="true" />
             <div
               role="group"
               aria-label="Filtrar por contenedor"
-              className="inline-flex bg-[#14161A] border border-[#2E333B] rounded-[6px] p-0.5 text-xs"
+              className="inline-flex bg-bg border border-border rounded-[8px] p-1 gap-1 text-xs flex-wrap"
             >
               <button
                 type="button"
                 onClick={() => setFiltro('todos')}
-                className={`px-2 py-1 rounded-[4px] font-medium transition-colors cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   filtro === 'todos'
-                    ? 'bg-[#8A9A5B] text-[#14161A] font-semibold'
-                    : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                    ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                    : 'text-muted hover:text-text'
                 }`}
               >
                 Todos ({totalCambios})
@@ -147,10 +177,10 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
                 <button
                   type="button"
                   onClick={() => setFiltro('Uniforme')}
-                  className={`px-2 py-1 rounded-[4px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     filtro === 'Uniforme'
-                      ? 'bg-[#8A9A5B] text-[#14161A] font-semibold'
-                      : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                    : 'text-muted hover:text-text'
                   }`}
                 >
                   Uniforme ({gruposPorContenedor.Uniforme.length})
@@ -160,10 +190,10 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
                 <button
                   type="button"
                   onClick={() => setFiltro('Chaleco')}
-                  className={`px-2 py-1 rounded-[4px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     filtro === 'Chaleco'
-                      ? 'bg-[#8A9A5B] text-[#14161A] font-semibold'
-                      : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                      : 'text-muted hover:text-text'
                   }`}
                 >
                   Chaleco ({gruposPorContenedor.Chaleco.length})
@@ -173,10 +203,10 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
                 <button
                   type="button"
                   onClick={() => setFiltro('Mochila')}
-                  className={`px-2 py-1 rounded-[4px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     filtro === 'Mochila'
-                      ? 'bg-[#8A9A5B] text-[#14161A] font-semibold'
-                      : 'text-[#9AA3AE] hover:text-[#E6E8EB]'
+                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                      : 'text-muted hover:text-text'
                   }`}
                 >
                   Mochila ({gruposPorContenedor.Mochila.length})
@@ -190,47 +220,89 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
       {/* Contenido expandible */}
       {abierto && (
         <div id="diff-content" className="p-4 flex flex-col gap-4">
+          {/* Buscador reactivo dentro de VisorDiff para filtrar loadouts grandes */}
+          {totalCambios > 0 && (
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar ítem por classname en el diff (ej. Mag, FirstAid, Smoke)..."
+                aria-label="Buscar ítem en las diferencias"
+                className="min-h-[44px] w-full bg-bg border border-border rounded-[8px] pl-9 pr-9 py-2 text-xs sm:text-sm text-text placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+              {busqueda && (
+                <button
+                  type="button"
+                  onClick={() => setBusqueda('')}
+                  aria-label="Limpiar búsqueda en el diff"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 p-2 text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
           {totalCambios === 0 ? (
-            <p className="text-xs text-[#9AA3AE] italic py-2">
+            <p className="text-xs text-muted italic py-2">
               No se han detectado modificaciones o diferencias en los contenedores fusionados.
             </p>
           ) : contenedoresFiltrados.length === 0 ? (
-            <p className="text-xs text-[#9AA3AE] italic py-2">
-              No hay cambios que coincidan con el filtro seleccionado.
-            </p>
+            <div className="bg-bg border border-border rounded-[8px] p-6 text-center text-xs sm:text-sm text-muted flex flex-col items-center gap-2">
+              <span>No hay cambios que coincidan con &quot;{busqueda}&quot; en el filtro seleccionado.</span>
+              {busqueda && (
+                <button
+                  type="button"
+                  onClick={() => setBusqueda('')}
+                  className="text-xs text-accent hover:underline cursor-pointer"
+                >
+                  Limpiar búsqueda
+                </button>
+              )}
+            </div>
           ) : (
             <div className="flex flex-col gap-4">
+              {busqueda && (
+                <div className="text-xs text-muted font-mono">
+                  Mostrando <strong className="text-ok font-semibold">{totalMostrados}</strong> de {totalCambios} cambios detectados
+                </div>
+              )}
               {contenedoresFiltrados.map(({ nombre, items }) => (
                 <div
                   key={nombre}
-                  className="bg-[#14161A] border border-[#2E333B] rounded-[6px] overflow-hidden"
+                  className="bg-bg border border-border rounded-[6px] overflow-hidden"
                 >
                   {/* Encabezado del contenedor */}
-                  <div className="px-3 py-2 bg-[#1C1F25]/80 border-b border-[#2E333B] flex items-center justify-between">
+                  <div className="px-3 py-2 bg-surface/80 border-b border-border flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {renderIconoContenedor(nombre)}
-                      <span className="text-xs font-semibold text-[#E6E8EB] tracking-wide">
+                      <span className="text-xs font-semibold text-text tracking-wide uppercase">
                         {nombre}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-[#9AA3AE]">
+                    <span className="text-[11px] font-mono text-muted">
                       {items.length} {items.length === 1 ? 'ítem modificado' : 'ítems modificados'}
                     </span>
                   </div>
 
                   {/* Lista de cambios */}
-                  <ul className="divide-y divide-[#2E333B]/60">
+                  <ul className="divide-y divide-border/60">
                     {items.map((item, idx) => (
                       <li
                         key={`${item.clave}-${idx}`}
-                        className="p-2.5 sm:px-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[#1C1F25]/40 transition-colors"
+                        className="p-2.5 sm:px-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-surface/50 transition-colors"
                       >
                         <div className="flex flex-col min-w-0">
-                          <span className="font-mono text-xs sm:text-sm text-[#E6E8EB] font-medium break-all select-all">
+                          <span className="font-mono text-xs sm:text-sm text-text font-medium break-all select-all">
                             {item.classname}
                           </span>
                           {item.detalles && (
-                            <span className="text-[11px] text-[#9AA3AE] font-mono mt-0.5">
+                            <span className="text-[11px] text-muted font-mono mt-0.5">
                               {item.detalles}
                             </span>
                           )}
