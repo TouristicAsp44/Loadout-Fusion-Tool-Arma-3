@@ -693,6 +693,41 @@ test('CfgRespawnInventory coloca prismáticos (slot 8) en linkedItems[] y no en 
   assert.match(cfg, /magazines\[\] = \{[\s\S]*"Laserbatteries"/);
 });
 
+test('P6: CfgRespawnInventory prefija Loadout_ en nombres numéricos, escapa comillas/CR/LF y deduplica weapons/linkedItems', () => {
+  const loadout = [
+    ['arifle_MX_F', '', 'acc_pointer_IR', 'optic_Aco', [], [], ''],
+    ['arifle_MX_F', '', '', '', [], [], ''],
+    ['hgun_P07_F', '', 'acc_pointer_IR', '', [], [], ''],
+    ['U_B_CombatUniform_mcam', [['FirstAidKit', 2]]],
+    ['V_PlateCarrier1_rgr', []],
+    ['B_AssaultPack_mcamo', []],
+    'H_HelmetB',
+    'G_Combat',
+    [],
+    ['ItemMap', 'ItemMap', 'H_HelmetB'],
+  ];
+
+  const cfg = generarSalidaFormateada(
+    loadout,
+    'cfgRespawn',
+    '1st "Alpha"\r\nSquad'
+  );
+
+  assert.match(cfg, /class Loadout_1st__Alpha___Squad/);
+  assert.match(cfg, /displayName = "1st ""Alpha""Squad";/);
+
+  // Verificar deduplicación en weapons[] y linkedItems[]
+  const weaponsMatches = cfg.match(/"arifle_MX_F"/g) ?? [];
+  assert.equal(weaponsMatches.length, 1);
+  const pointerMatches = cfg.match(/"acc_pointer_IR"/g) ?? [];
+  assert.equal(pointerMatches.length, 1);
+  const mapMatches = cfg.match(/"ItemMap"/g) ?? [];
+  assert.equal(mapMatches.length, 1);
+  // items[] sigue respetando cantidad (2 FirstAidKit)
+  const fakMatches = cfg.match(/"FirstAidKit"/g) ?? [];
+  assert.equal(fakMatches.length, 2);
+});
+
 test('normalizarCadenaLoadout soporta números decimales SQF sin cero inicial y comas finales redundantes', () => {
   const sqfDecimales = `[
     ["arifle_MX_F", "", "", "", [], [], ""],

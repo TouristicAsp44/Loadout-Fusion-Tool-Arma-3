@@ -917,6 +917,19 @@ export function generarSalidaFormateada(
   return JSON.stringify(resultado);
 }
 
+function escaparCadenaCfg(valor: string): string {
+  return valor.replace(/[\r\n]+/g, '').replace(/"/g, '""');
+}
+
+function pushUnique(lista: string[], valor: string): void {
+  const limpio = valor.trim();
+  if (!limpio) return;
+  const lower = limpio.toLowerCase();
+  if (!lista.some((x) => x.toLowerCase() === lower)) {
+    lista.push(limpio);
+  }
+}
+
 function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string {
   let loadout: unknown[] = resultado;
   if (
@@ -929,8 +942,11 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
   }
 
   const rawNombre = (nombreLoadout || 'CustomLoadout').trim();
-  const className = rawNombre.replace(/[^a-zA-Z0-9_]/g, '_') || 'CustomLoadout';
-  const displayName = rawNombre || 'Custom Loadout';
+  let className = rawNombre.replace(/[^a-zA-Z0-9_]/g, '_') || 'CustomLoadout';
+  if (/^\d/.test(className)) {
+    className = `Loadout_${className}`;
+  }
+  const displayName = escaparCadenaCfg(rawNombre || 'Custom Loadout');
 
   if (!Array.isArray(loadout) || loadout.length < 10) {
     return [
@@ -957,19 +973,19 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
     const [wClass, muzzle, laser, optic, primaryMag, secondaryMag, bipod] = armaData;
 
     if (typeof wClass === 'string' && wClass.trim()) {
-      weapons.push(wClass.trim());
+      pushUnique(weapons, wClass);
     }
     if (typeof muzzle === 'string' && muzzle.trim()) {
-      linkedItems.push(muzzle.trim());
+      pushUnique(linkedItems, muzzle);
     }
     if (typeof laser === 'string' && laser.trim()) {
-      linkedItems.push(laser.trim());
+      pushUnique(linkedItems, laser);
     }
     if (typeof optic === 'string' && optic.trim()) {
-      linkedItems.push(optic.trim());
+      pushUnique(linkedItems, optic);
     }
     if (typeof bipod === 'string' && bipod.trim()) {
-      linkedItems.push(bipod.trim());
+      pushUnique(linkedItems, bipod);
     }
     if (
       Array.isArray(primaryMag) &&
@@ -1002,7 +1018,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
     if (!Array.isArray(binocData) || binocData.length === 0) return;
     const [bClass, , , , primaryMag] = binocData;
     if (typeof bClass === 'string' && bClass.trim()) {
-      linkedItems.push(bClass.trim());
+      pushUnique(linkedItems, bClass);
     }
     if (
       Array.isArray(primaryMag) &&
@@ -1033,7 +1049,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
     typeof contChaleco[0] === 'string' &&
     contChaleco[0].trim()
   ) {
-    linkedItems.push(contChaleco[0].trim());
+    pushUnique(linkedItems, contChaleco[0]);
   }
 
   // 5: Mochila
@@ -1048,19 +1064,19 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
 
   // 6: Casco
   if (typeof loadout[6] === 'string' && loadout[6].trim()) {
-    linkedItems.push(loadout[6].trim());
+    pushUnique(linkedItems, loadout[6]);
   }
 
   // 7: Gafas / Facewear
   if (typeof loadout[7] === 'string' && loadout[7].trim()) {
-    linkedItems.push(loadout[7].trim());
+    pushUnique(linkedItems, loadout[7]);
   }
 
   // 9: Items asignados
   if (Array.isArray(loadout[9])) {
     for (const item of loadout[9]) {
       if (typeof item === 'string' && item.trim()) {
-        linkedItems.push(item.trim());
+        pushUnique(linkedItems, item);
       }
     }
   }
@@ -1102,7 +1118,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
     if (lista.length === 0) {
       return `        ${nombre}[] = {};`;
     }
-    const elementos = lista.map((elem) => `            "${elem}"`).join(',\n');
+    const elementos = lista.map((elem) => `            "${escaparCadenaCfg(elem)}"`).join(',\n');
     return `        ${nombre}[] = {\n${elementos}\n        };`;
   };
 
@@ -1117,8 +1133,8 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
     formatearArrayConfig('magazines', magazines),
     formatearArrayConfig('items', items),
     formatearArrayConfig('linkedItems', linkedItems),
-    `        uniformClass = "${uniformClass}";`,
-    `        backpack = "${backpackClass}";`,
+    `        uniformClass = "${escaparCadenaCfg(uniformClass)}";`,
+    `        backpack = "${escaparCadenaCfg(backpackClass)}";`,
     '    };',
     '};',
   ];
