@@ -884,13 +884,14 @@ export function fusionarLoadouts(
   };
 }
 
-export type FormatoSalida = 'compacto' | 'formateado' | 'sqf' | 'cfgRespawn';
+export type FormatoSalida = 'compacto' | 'formateado' | 'sqf' | 'sqfInit' | 'cfgRespawn';
 
 /**
  * Genera la representación en texto de un loadout según el formato solicitado:
  * - 'compacto': JSON en una sola línea.
  * - 'formateado': JSON indentado a 2 espacios.
  * - 'sqf': Comando `[player, ...] call BIS_fnc_setUnitLoadout;`.
+ * - 'sqfInit': Comando `this setUnitLoadout ...;` para campo Init en Eden 3DEN.
  * - 'cfgRespawn': Definición de clase para `CfgRespawnInventory` en description.ext.
  */
 export function generarSalidaFormateada(
@@ -908,6 +909,17 @@ export function generarSalidaFormateada(
 
   if (formato === 'sqf') {
     return `[player, ${JSON.stringify(resultado)}] call BIS_fnc_setUnitLoadout;`;
+  }
+
+  if (formato === 'sqfInit') {
+    const loadout =
+      Array.isArray(resultado) &&
+      resultado.length >= 2 &&
+      Array.isArray(resultado[0]) &&
+      resultado[0].length === 10
+        ? resultado[0]
+        : resultado;
+    return `this setUnitLoadout ${JSON.stringify(loadout)};`;
   }
 
   if (formato === 'cfgRespawn') {

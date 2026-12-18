@@ -32,6 +32,11 @@ const OPCIONES_FORMATO: Array<{
     descripcion: '[player, loadout] call BIS_fnc_setUnitLoadout;',
   },
   {
+    id: 'sqfInit',
+    etiqueta: 'Init 3DEN',
+    descripcion: 'this setUnitLoadout loadout; (campo Init en Editor Eden)',
+  },
+  {
     id: 'cfgRespawn',
     etiqueta: 'CfgRespawn',
     descripcion: 'Clase CfgRespawnInventory para description.ext',
@@ -58,6 +63,8 @@ export const PanelResultado: React.FC<PanelResultadoProps> = ({ fusion }) => {
         textoResultado = JSON.stringify(fusion.resultado, null, 2);
       } else if (formato === 'sqf') {
         textoResultado = `[player, ${JSON.stringify(fusion.resultado)}] call BIS_fnc_setUnitLoadout;`;
+      } else if (formato === 'sqfInit') {
+        textoResultado = `this setUnitLoadout ${JSON.stringify(fusion.resultado)};`;
       } else if (formato === 'cfgRespawn') {
         textoResultado = `class CfgRespawnInventory\n{\n    // Loadout fusionado\n};`;
       }

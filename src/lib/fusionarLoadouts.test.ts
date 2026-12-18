@@ -508,6 +508,21 @@ test('generarSalidaFormateada produce formato compacto, formateado y SQF', () =>
 
   const sqf = generarSalidaFormateada(loadout, 'sqf');
   assert.equal(sqf, `[player, ${JSON.stringify(loadout)}] call BIS_fnc_setUnitLoadout;`);
+
+  const sqfInit = generarSalidaFormateada(loadout, 'sqfInit');
+  assert.equal(sqfInit, `this setUnitLoadout ${JSON.stringify(loadout)};`);
+});
+
+test('P5: formato sqfInit desenvuelve loadouts [loadout, identidad] y soporta round-trip', () => {
+  const base = crearLoadoutBasePrueba();
+  const envuelto = [base, ['Face1', 'Speaker1']];
+
+  const sqfInit = generarSalidaFormateada(envuelto, 'sqfInit');
+  assert.equal(sqfInit, `this setUnitLoadout ${JSON.stringify(base)};`);
+
+  const desenvuelto = desenvolverLoadout(sqfInit, 'base');
+  assert.equal(desenvuelto.loadoutInterno.length, 10);
+  assert.deepEqual(desenvuelto.loadoutInterno[3], base[3]);
 });
 
 test('generarSalidaFormateada produce CfgRespawnInventory válido para description.ext', () => {
