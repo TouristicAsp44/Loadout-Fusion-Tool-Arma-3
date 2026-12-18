@@ -203,6 +203,44 @@ test('modo REEMPLAZAR sustituye lista de ítems conservando classname del conten
   assert.equal(magCambio.cantidadNueva, 1);
 });
 
+test('P2: en modo REEMPLAZAR sustituye el classname de mochila por el del base, manteniendo Uniforme y Chaleco del objetivo', () => {
+  const base = crearLoadoutBasePrueba();
+  const objetivo = crearLoadoutObjetivoPrueba();
+
+  const { resultado, cambios, resumen } = fusionarLoadouts(base, objetivo, {
+    modo: 'reemplazar',
+    uniforme: true,
+    chaleco: true,
+    mochila: true,
+  });
+
+  // Uniforme y Chaleco conservan sus modelos del objetivo
+  assert.equal((resultado[3] as [string, unknown[]])[0], 'U_B_CTRG_1');
+  assert.equal((resultado[4] as [string, unknown[]])[0], 'V_PlateCarrier2_rgr');
+
+  // Mochila sustituye su classname por el del base ('B_AssaultPack_mcamo') y sus ítems
+  assert.deepEqual(resultado[5], base[5]);
+  assert.ok(
+    cambios.some(
+      (c) =>
+        c.contenedor === 'Mochila' &&
+        c.tipo === 'reemplazado' &&
+        c.classname === 'B_AssaultPack_mcamo' &&
+        /B_Kitbag_rgr -> B_AssaultPack_mcamo/.test(c.detalles ?? '')
+    )
+  );
+  assert.ok(resumen.some((r) => /Mochila: modelo "B_AssaultPack_mcamo"/i.test(r)));
+
+  // En modo AÑADIR, Mochila conserva el classname del objetivo ('B_Kitbag_rgr')
+  const resAdd = fusionarLoadouts(base, objetivo, {
+    modo: 'añadir',
+    uniforme: false,
+    chaleco: false,
+    mochila: true,
+  });
+  assert.equal((resAdd.resultado[5] as [string, unknown[]])[0], 'B_Kitbag_rgr');
+});
+
 test('omite uniforme o chaleco cuando el objetivo es [] y agrega aviso', () => {
   const base = crearLoadoutBasePrueba();
   const objetivo = crearLoadoutObjetivoPrueba();

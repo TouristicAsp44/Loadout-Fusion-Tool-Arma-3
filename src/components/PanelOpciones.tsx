@@ -81,7 +81,7 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
         {/* Checkboxes de Contenedores (3, 4, 5) */}
         <div className="flex flex-col gap-2">
           <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-            Contenedores objetivo (conservan clase base)
+            Contenedores objetivo
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <label
@@ -126,7 +126,7 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
 
             <label
               htmlFor="chk-mochila"
-              title="Slot 5: Contenedor de mochila de transporte"
+              title="Slot 5: En Añadir conserva el modelo del objetivo (o la traslada si no lleva); en Reemplazar sustituye también el modelo por el del base"
               className={`min-h-[44px] px-3.5 py-2 rounded-[8px] border text-sm font-medium flex items-center gap-2.5 cursor-pointer select-none transition-all whitespace-nowrap shrink-0 active:translate-y-[1px] focus-within:ring-2 focus-within:ring-accent ${
                 opciones.mochila
                   ? 'bg-bg border-accent text-text'
@@ -144,6 +144,9 @@ export const PanelOpciones: React.FC<PanelOpcionesProps> = ({
               <span>Mochila (Slot 5)</span>
             </label>
           </div>
+          <p className="text-xs text-muted">
+            Uniforme y Chaleco conservan el modelo del objetivo. Mochila lo conserva en Añadir, pero toma el del base en Reemplazar o si el objetivo no lleva.
+          </p>
         </div>
 
         {/* Opciones extra: Casco y Otros */}

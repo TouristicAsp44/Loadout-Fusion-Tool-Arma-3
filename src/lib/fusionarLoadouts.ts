@@ -651,12 +651,30 @@ export function fusionarLoadouts(
     }
 
     const classnameObjetivo = contObjetivo[0];
+    const classnameBase = contBase[0].trim();
     const itemsObjetivoActuales = Array.isArray(contObjetivo[1])
       ? (structuredClone(contObjetivo[1]) as unknown[])
       : [];
     const itemsBaseClonados = structuredClone(itemsBaseRaw) as unknown[];
 
     if (modo === 'reemplazar') {
+      const classnameEfectivo = indice === 5 ? classnameBase : classnameObjetivo;
+      const cambioModeloMochila =
+        indice === 5 &&
+        classnameBase.toLowerCase() !== classnameObjetivo.trim().toLowerCase();
+
+      if (cambioModeloMochila) {
+        cambios.push({
+          contenedor: 'Mochila',
+          tipo: 'reemplazado',
+          clave: `__mochila_modelo__:${classnameBase.toLowerCase()}`,
+          classname: classnameBase,
+          cantidadAnterior: 1,
+          cantidadNueva: 1,
+          detalles: `Modelo sustituido (${classnameObjetivo.trim()} -> ${classnameBase})`,
+        });
+      }
+
       let totalUnidades = 0;
       const clavesBase = new Set<string>();
 
@@ -718,7 +736,7 @@ export function fusionarLoadouts(
           (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
       );
 
-      resultadoInterno[indice] = [classnameObjetivo, itemsFiltrados];
+      resultadoInterno[indice] = [classnameEfectivo, itemsFiltrados];
 
       const txtUnidades =
         totalUnidades === 1
@@ -728,7 +746,13 @@ export function fusionarLoadouts(
         itemsFiltrados.length === 1
           ? '1 entrada reemplazada'
           : `${itemsFiltrados.length} entradas reemplazadas`;
-      resumen.push(`${nombre}: ${txtUnidades} (${txtEntradas})`);
+      if (cambioModeloMochila) {
+        resumen.push(
+          `Mochila: modelo "${classnameBase}" (${txtUnidades}, ${txtEntradas})`
+        );
+      } else {
+        resumen.push(`${nombre}: ${txtUnidades} (${txtEntradas})`);
+      }
     } else {
       // Modo AÑADIR
       let unidadesAnadidas = 0;
