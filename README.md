@@ -12,9 +12,9 @@
 
 > 🚀 **Acceso Inmediato en la Web (Cero Instalación):** Puedes utilizar la herramienta directamente en tu navegador sin instalar nada en [https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/](https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/).
 
-Herramienta web táctica diseñada para **transferir, sumar o reemplazar el inventario interno de uniformes, chalecos y mochilas entre dos loadouts de Arma 3**, preservando intacto el equipamiento visual y de protección del loadout objetivo (camuflaje, modelo de chaleco y mochila).
+Herramienta web táctica diseñada para **transferir, sumar o reemplazar el inventario interno de uniformes, chalecos y mochilas entre dos loadouts de Arma 3**, preservando el modelo de uniforme y chaleco del objetivo (y conservando el modelo de mochila en modo Añadir, sustituyéndolo en Reemplazar o trasladando la mochila completa si el objetivo no lleva).
 
-Calcula la fusión **en tiempo real**, proporciona un **Visor de Diferencias (Diff)** ítem por ítem con buscador instantáneo, admite arrastrar archivos `.sqf` o `.txt` o cargarlos mediante diálogo accesible, y exporta en 4 formatos estándar: JSON compacto, legible con sangría, scripts directos `setUnitLoadout` y clases de reaparición `CfgRespawnInventory` para misiones.
+Calcula la fusión **en tiempo real**, proporciona un **Visor de Diferencias (Diff)** ítem por ítem con buscador instantáneo, admite arrastrar archivos `.sqf` o `.txt` o cargarlos mediante diálogo accesible, y exporta en 5 formatos estándar: JSON compacto, legible con sangría, scripts `BIS_fnc_setUnitLoadout`, comandos `this setUnitLoadout` para Init 3DEN y clases de reaparición `CfgRespawnInventory` para misiones.
 
 ---
 
@@ -69,7 +69,7 @@ flowchart TD
 
     subgraph Output["4. Presentación e Interacción"]
         L["VisorDiff con Búsqueda (Inspección de Cambios)"]
-        M["4 Formatos de Exportación:<br/>Compacto / Formateado / SQF / CfgRespawn"]
+        M["5 Formatos de Exportación:<br/>Compacto / Formateado / SQF / Init 3DEN / CfgRespawn"]
         N["Historial Local Autónomo (Wrapper versionado + Sync)"]
         I --> L
         J --> L
@@ -89,6 +89,7 @@ flowchart TD
 | **ACE3 Medical / Logística** | **Compatible** | Gestiona torniquetes, vendajes, plasma, Kestrel, MicroDAGR y tapones auditivos sin perder conteos ni metadatos. |
 | **RHS (AFRF, USAF, GREF, SAF)** | **Compatible** | Preserva cargadores con capacidades desiguales (ej. 20 vs 30 balas) como entradas separadas. Mantiene accesorios de armas y rieles. |
 | **CUP Weapons / Units** | **Compatible** | Soporta mochilas complejas, radios de facción y classnames con prefijos comunitarios. |
+| **TFAR / ACRE2 (Radios)** | **Compatible** | Normaliza classnames instanciadas (`TFAR_*_N`, prefijos reales de radio `tf_*_N` y `ACRE_*_ID_N`) a su clase prototipo al fusionar y exportar, sin alterar equipamiento de facción como `TF_Uniform_1` o `TF_Vest_2`. |
 | **Loadouts Envueltos** | **100% Nativo** | Formatos `[loadout, identidad]`. Conserva la identidad visual, rostro y voz del loadout objetivo. |
 | **Scripts SQF / Init** | **100% Tolerante** | Acepta declaraciones con `private _loadout = ...;`, `params ["_unit"];`, `[player, ...] call BIS_fnc_setUnitLoadout;` y comillas simples. |
 
@@ -124,7 +125,7 @@ La aplicación estará lista en `http://localhost:3000`.
 | `npm run build` | Compila la aplicación estática optimizada en la carpeta `dist/` con chunks segregados. |
 | `npm run preview` | Previsualiza localmente el build de producción. |
 | `npm run typecheck` | Ejecuta la verificación estricta de tipos de TypeScript (`tsc --noEmit`). |
-| `npm test` | Ejecuta los 37 tests unitarios con el test runner nativo de Node.js y tsx. |
+| `npm test` | Ejecuta los 46 tests unitarios con el test runner nativo de Node.js y tsx. |
 | `npm run test:watch` | Ejecuta la suite de pruebas en modo observación continua. |
 | `npm run clean` | Elimina la carpeta `dist/` de compilaciones anteriores. |
 
@@ -148,9 +149,9 @@ El repositorio incluye configuración predeterminada en `.vscode/`:
    * Haz clic en **Cargar ejemplo** para familiarizarte con datos de prueba preconfigurados.
 2. **Configurar el Modo de Operación:**
    * **Modo Añadir (Por Defecto):** Suma los ítems del base al objetivo. Si un ítem coincide en classname y munición restante, incrementa su cantidad. Si no existía, lo agrega al final respetando el orden.
-   * **Modo Reemplazar:** Vierte el contenido del contenedor base en el objetivo, descartando lo que el objetivo tenía previamente en ese compartimento, pero manteniendo el modelo exterior.
+   * **Modo Reemplazar:** Vierte el contenido del contenedor base en el objetivo, descartando lo que el objetivo tenía previamente en ese compartimento (si el contenedor base tiene 0 ítems, vacía el del objetivo). Uniforme y Chaleco conservan su modelo exterior; la Mochila toma el modelo del base.
 3. **Seleccionar Contenedores:**
-   * Marca o desmarca individualmente: **Uniforme [UNI] (3)**, **Chaleco [VST] (4)** y **Mochila [BPK] (5)**.
+   * Marca o desmarca individualmente: **Uniforme [UNI] (3)**, **Chaleco [VST] (4)** y **Mochila [BPK] (5)** (si el objetivo no lleva mochila `[]`, la del base se traslada completa con aviso).
 4. **Opciones Adicionales de Sustitución:**
    * **Copiar casco [HEL] (6):** Reemplaza el casco del objetivo por el del base.
    * **Copiar otros [WPN/ASN] (0, 1, 2, 7, 8, 9):** Transfiere armamento principal, lanzador, arma corta, gafas, prismáticos y herramientas asignadas.
@@ -158,11 +159,11 @@ El repositorio incluye configuración predeterminada en `.vscode/`:
    * Examina los cambios visuales con insignias tácticas de estado:
      * 🟢 **Añadido (+X):** Ítems nuevos incorporados al contenedor.
      * 🟡 **Sumado (de X a Y):** Ítems existentes cuya cantidad aumentó.
-     * 🔴 **Eliminado (-X):** Ítems retirados al reemplazar el contenedor.
-     * 🔵 **Reemplazado:** Contenedores sustituidos íntegramente.
-   * Utiliza el buscador integrado en `VisorDiff` para filtrar ítems por nombre y las pestañas por contenedor.
+     * 🔴 **Eliminado (-X):** Ítems retirados al reemplazar o vaciar el contenedor.
+     * 🔵 **Reemplazado:** Contenedores, modelos de mochila, casco o slots de armamento/asignados sustituidos.
+   * Utiliza el buscador integrado en `VisorDiff` para filtrar ítems por nombre y las pestañas por categoría (`Uniforme`, `Chaleco`, `Mochila`, `Casco` y `Otros`).
 6. **Seleccionar Formato y Copiar:**
-   * Escoge entre **Compacto**, **Formateado**, **Script SQF** o **CfgRespawn**.
+   * Escoge entre **Compacto**, **Formateado**, **Script SQF**, **Init 3DEN** o **CfgRespawn**.
    * Pulsa **Copiar** para transferirlo directamente al portapapeles con confirmación accesible.
 
 ---
@@ -191,7 +192,13 @@ Snippet listo para ejecutar en el evento `init.sqf` o en un trigger de misión:
 [player, [[...]]] call BIS_fnc_setUnitLoadout;
 ```
 
-### 3. CfgRespawnInventory
+### 3. Init 3DEN
+Sentencia directa para pegar en el campo **Init** de una unidad en el Editor Eden (3DEN):
+```sqf
+this setUnitLoadout [[...]];
+```
+
+### 4. CfgRespawnInventory
 Estructura lista para insertar dentro del archivo `description.ext` de tu misión multijugador:
 ```cpp
 class CfgRespawnInventory
@@ -230,8 +237,8 @@ class CfgRespawnInventory
 > Esta herramienta es agnóstica a las capacidades máximas de masa en litros de Arma 3. Si agregas más cargadores o suministros de los que físicamente tolera un chaleco o uniforme, el motor de Arma 3 descartará silenciosamente el exceso al momento de importar el loadout en el juego. Verifica siempre la capacidad restante en el Arsenal.
 
 > [!NOTE]
-> **Avisos de Omisión (Amarillo):**  
-> Si el loadout base contiene ítems para la mochila, pero el loadout objetivo no lleva ninguna mochila asignada (`[]`), la herramienta no creará una mochila arbitrariamente; emitirá un aviso de omisión preventivo para preservar la configuración del objetivo.
+> **Avisos de Omisión y Traslado de Mochila (Amarillo):**  
+> Si el loadout objetivo no lleva **Uniforme** o **Chaleco** (`[]`), la herramienta omite ese contenedor con un aviso preventivo sin crearlo. En **Mochila (5)**, si el objetivo no lleva mochila (`[]`) y el base sí, traslada la mochila completa del base (modelo e ítems) y muestra un aviso en el resumen; si ninguno de los dos lleva mochila, la omite con aviso.
 
 > [!TIP]
 > **Cargadores y Munición Variable:**  
