@@ -867,3 +867,40 @@ test('P4: fusión y exportación normalizan radios TFAR/ACRE2 y mantienen intact
   assert.match(cfg, /"TF_Uniform_1"/);
   assert.match(cfg, /"TF_Vest_2"/);
 });
+
+test('P7: registra cambios en VisorDiff para Casco (6) y Armamento/Asignados (0,1,2,7,8,9) cuando difieren', () => {
+  const base = crearLoadoutBasePrueba();
+  const objetivo = crearLoadoutObjetivoPrueba();
+
+  const { cambios } = fusionarLoadouts(base, objetivo, {
+    uniforme: false,
+    chaleco: false,
+    mochila: false,
+    copiarCasco: true,
+    copiarOtros: true,
+  });
+
+  const cambioCasco = cambios.find((c) => c.contenedor === 'Casco');
+  assert.ok(cambioCasco);
+  assert.equal(cambioCasco.tipo, 'reemplazado');
+  assert.equal(cambioCasco.classname, 'H_HelmetB');
+  assert.match(cambioCasco.detalles ?? '', /H_HelmetSpecB -> H_HelmetB/);
+
+  const cambiosOtros = cambios.filter((c) => c.contenedor === 'Armamento/Asignados');
+  // Difieren 0 (arifle), 2 (pistola), 7 (gafas), 8 (binoculares), 9 (asignados); slot 1 ambos son []
+  assert.equal(cambiosOtros.length, 5);
+  assert.ok(cambiosOtros.some((c) => /Slot 0/.test(c.detalles ?? '') && c.classname === 'arifle_MX_F'));
+  assert.ok(cambiosOtros.some((c) => /Slot 8/.test(c.detalles ?? '') && c.classname === 'Binocular'));
+
+  // Si casco es igual, no genera entrada innecesaria en Casco
+  const objetivoMismoCasco = crearLoadoutObjetivoPrueba();
+  objetivoMismoCasco[6] = 'H_HelmetB';
+  const resIgual = fusionarLoadouts(base, objetivoMismoCasco, {
+    uniforme: false,
+    chaleco: false,
+    mochila: false,
+    copiarCasco: true,
+    copiarOtros: false,
+  });
+  assert.equal(resIgual.cambios.filter((c) => c.contenedor === 'Casco').length, 0);
+});

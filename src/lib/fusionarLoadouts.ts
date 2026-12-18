@@ -11,7 +11,7 @@ export interface OpcionesFusion {
 }
 
 export interface CambioItemDiff {
-  contenedor: 'Uniforme' | 'Chaleco' | 'Mochila';
+  contenedor: 'Uniforme' | 'Chaleco' | 'Mochila' | 'Casco' | 'Armamento/Asignados';
   tipo: 'añadido' | 'sumado' | 'reemplazado' | 'eliminado';
   clave: string;
   classname: string;
@@ -905,13 +905,55 @@ export function fusionarLoadouts(
 
   // Opciones extra: "Copiar casco (6)" y "Copiar otros (0,1,2,7,8,9)"
   if (copiarCasco) {
+    const cascoAnterior =
+      typeof resultadoInterno[6] === 'string' ? resultadoInterno[6].trim() : '';
+    const cascoNuevo =
+      typeof baseArr[6] === 'string' ? baseArr[6].trim() : '';
     resultadoInterno[6] = structuredClone(baseArr[6]);
+    if (cascoAnterior.toLowerCase() !== cascoNuevo.toLowerCase()) {
+      cambios.push({
+        contenedor: 'Casco',
+        tipo: cascoNuevo ? 'reemplazado' : 'eliminado',
+        clave: `casco:${cascoNuevo.toLowerCase()}`,
+        classname: cascoNuevo || cascoAnterior || '(Sin casco)',
+        cantidadAnterior: cascoAnterior ? 1 : 0,
+        cantidadNueva: cascoNuevo ? 1 : 0,
+        detalles: `Slot 6: ${cascoAnterior || '(vacío)'} -> ${cascoNuevo || '(vacío)'}`,
+      });
+    }
     resumen.push('Casco (6): sustituido por el del loadout base');
   }
 
   if (copiarOtros) {
+    const etiquetasSlotsOtros: Record<0 | 1 | 2 | 7 | 8 | 9, string> = {
+      0: 'Arma primaria (Slot 0)',
+      1: 'Lanzador / Secundaria (Slot 1)',
+      2: 'Pistola (Slot 2)',
+      7: 'Gafas / Facewear (Slot 7)',
+      8: 'Prismáticos (Slot 8)',
+      9: 'Ítems asignados (Slot 9)',
+    };
+
+    const describirSlotOtro = (idx: 0 | 1 | 2 | 7 | 8 | 9, valor: unknown): string => {
+      if (idx === 7) {
+        return typeof valor === 'string' && valor.trim() ? valor.trim() : '(vacío)';
+      }
+      if (idx === 9) {
+        if (!Array.isArray(valor)) return '(vacío)';
+        const lista = valor
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .map((v) => v.trim());
+        return lista.length > 0 ? lista.join(', ') : '(vacío)';
+      }
+      if (Array.isArray(valor) && valor.length > 0 && typeof valor[0] === 'string' && valor[0].trim()) {
+        return valor[0].trim();
+      }
+      return '(vacío)';
+    };
+
     const otrosIndices = [0, 1, 2, 7, 8, 9] as const;
     for (const idx of otrosIndices) {
+      const previo = resultadoInterno[idx];
       const copiado = structuredClone(baseArr[idx]);
       if (idx === 9 && Array.isArray(copiado)) {
         for (let j = 0; j < copiado.length; j++) {
@@ -929,6 +971,23 @@ export function fusionarLoadouts(
       ) {
         copiado[0] = normalizarClassnameRadio(copiado[0]);
       }
+
+      if (JSON.stringify(previo) !== JSON.stringify(copiado)) {
+        const descPrev = describirSlotOtro(idx, previo);
+        const descNuevo = describirSlotOtro(idx, copiado);
+        const tieneNuevo = descNuevo !== '(vacío)';
+        const tienePrevio = descPrev !== '(vacío)';
+        cambios.push({
+          contenedor: 'Armamento/Asignados',
+          tipo: tieneNuevo ? 'reemplazado' : 'eliminado',
+          clave: `slot_${idx}:${descNuevo.toLowerCase()}`,
+          classname: tieneNuevo ? descNuevo : descPrev,
+          cantidadAnterior: tienePrevio ? 1 : 0,
+          cantidadNueva: tieneNuevo ? 1 : 0,
+          detalles: `${etiquetasSlotsOtros[idx]}: ${descPrev} -> ${descNuevo}`,
+        });
+      }
+
       resultadoInterno[idx] = copiado;
     }
     resumen.push('Otros (0, 1, 2, 7, 8, 9): sustituidos por los del loadout base');

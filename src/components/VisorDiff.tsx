@@ -1,5 +1,17 @@
 import React, { useState, useMemo } from 'react';
-import { Package, Shield, Shirt, ChevronDown, ChevronRight, Layers, Filter, Search, X } from 'lucide-react';
+import {
+  Package,
+  Shield,
+  Shirt,
+  HardHat,
+  Crosshair,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Filter,
+  Search,
+  X,
+} from 'lucide-react';
 import type { CambioItemDiff } from '../lib/fusionarLoadouts';
 
 export interface VisorDiffProps {
@@ -8,7 +20,24 @@ export interface VisorDiffProps {
   defaultAbierto?: boolean;
 }
 
-type FiltroContenedor = 'todos' | 'Uniforme' | 'Chaleco' | 'Mochila';
+type CategoriaDiff = CambioItemDiff['contenedor'];
+type FiltroContenedor = 'todos' | CategoriaDiff;
+
+const ORDEN_CATEGORIAS: ReadonlyArray<CategoriaDiff> = [
+  'Uniforme',
+  'Chaleco',
+  'Mochila',
+  'Casco',
+  'Armamento/Asignados',
+];
+
+const ETIQUETA_FILTRO: Record<CategoriaDiff, string> = {
+  Uniforme: 'Uniforme',
+  Chaleco: 'Chaleco',
+  Mochila: 'Mochila',
+  Casco: 'Casco',
+  'Armamento/Asignados': 'Otros',
+};
 
 export const VisorDiff: React.FC<VisorDiffProps> = ({
   cambios = [],
@@ -22,10 +51,12 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
   const totalCambios = cambios.length;
 
   const gruposPorContenedor = useMemo(() => {
-    const mapa: Record<'Uniforme' | 'Chaleco' | 'Mochila', CambioItemDiff[]> = {
+    const mapa: Record<CategoriaDiff, CambioItemDiff[]> = {
       Uniforme: [],
       Chaleco: [],
       Mochila: [],
+      Casco: [],
+      'Armamento/Asignados': [],
     };
     for (const c of cambios) {
       if (mapa[c.contenedor]) {
@@ -36,7 +67,7 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
   }, [cambios]);
 
   const contenedoresFiltrados = useMemo(() => {
-    const lista: Array<{ nombre: 'Uniforme' | 'Chaleco' | 'Mochila'; items: CambioItemDiff[] }> = [];
+    const lista: Array<{ nombre: CategoriaDiff; items: CambioItemDiff[] }> = [];
     const query = busqueda.trim().toLowerCase();
 
     const filtrarItems = (items: CambioItemDiff[]) => {
@@ -48,22 +79,12 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
       );
     };
 
-    if (filtro === 'todos' || filtro === 'Uniforme') {
-      const items = filtrarItems(gruposPorContenedor.Uniforme);
-      if (items.length > 0) {
-        lista.push({ nombre: 'Uniforme', items });
-      }
-    }
-    if (filtro === 'todos' || filtro === 'Chaleco') {
-      const items = filtrarItems(gruposPorContenedor.Chaleco);
-      if (items.length > 0) {
-        lista.push({ nombre: 'Chaleco', items });
-      }
-    }
-    if (filtro === 'todos' || filtro === 'Mochila') {
-      const items = filtrarItems(gruposPorContenedor.Mochila);
-      if (items.length > 0) {
-        lista.push({ nombre: 'Mochila', items });
+    for (const cat of ORDEN_CATEGORIAS) {
+      if (filtro === 'todos' || filtro === cat) {
+        const items = filtrarItems(gruposPorContenedor[cat]);
+        if (items.length > 0) {
+          lista.push({ nombre: cat, items });
+        }
       }
     }
     return lista;
@@ -73,7 +94,7 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
     return contenedoresFiltrados.reduce((acc, c) => acc + c.items.length, 0);
   }, [contenedoresFiltrados]);
 
-  const renderIconoContenedor = (nombre: 'Uniforme' | 'Chaleco' | 'Mochila') => {
+  const renderIconoContenedor = (nombre: CategoriaDiff) => {
     switch (nombre) {
       case 'Uniforme':
         return <Shirt className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
@@ -81,6 +102,10 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
         return <Shield className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
       case 'Mochila':
         return <Package className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
+      case 'Casco':
+        return <HardHat className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
+      case 'Armamento/Asignados':
+        return <Crosshair className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />;
     }
   };
 
@@ -173,44 +198,22 @@ export const VisorDiff: React.FC<VisorDiffProps> = ({
               >
                 Todos ({totalCambios})
               </button>
-              {gruposPorContenedor.Uniforme.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFiltro('Uniforme')}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    filtro === 'Uniforme'
-                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
-                    : 'text-muted hover:text-text'
-                  }`}
-                >
-                  Uniforme ({gruposPorContenedor.Uniforme.length})
-                </button>
-              )}
-              {gruposPorContenedor.Chaleco.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFiltro('Chaleco')}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    filtro === 'Chaleco'
-                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
-                      : 'text-muted hover:text-text'
-                  }`}
-                >
-                  Chaleco ({gruposPorContenedor.Chaleco.length})
-                </button>
-              )}
-              {gruposPorContenedor.Mochila.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFiltro('Mochila')}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    filtro === 'Mochila'
-                      ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
-                      : 'text-muted hover:text-text'
-                  }`}
-                >
-                  Mochila ({gruposPorContenedor.Mochila.length})
-                </button>
+              {ORDEN_CATEGORIAS.map(
+                (cat) =>
+                  gruposPorContenedor[cat].length > 0 && (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setFiltro(cat)}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-[6px] font-medium transition-all cursor-pointer active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        filtro === cat
+                          ? 'bg-accent text-accent-contrast font-semibold shadow-sm'
+                          : 'text-muted hover:text-text'
+                      }`}
+                    >
+                      {ETIQUETA_FILTRO[cat]} ({gruposPorContenedor[cat].length})
+                    </button>
+                  )
               )}
             </div>
           </div>
