@@ -6,6 +6,7 @@ import {
   calcularClaveItem,
   extraerClassnameItem,
   normalizarCadenaLoadout,
+  normalizarClassnameRadio,
   desenvolverLoadout,
   generarSalidaFormateada,
 } from './fusionarLoadouts';
@@ -794,4 +795,75 @@ test('filtra defensivamente ítems con cantidad menor o igual a cero', () => {
 
   assert.equal(cambios.length, 1);
   assert.equal(cambios[0]?.classname, 'Chemlight_blue');
+});
+
+test('P4: normalizarClassnameRadio normaliza instancias TFAR/ACRE2 sin alterar equipamiento TF_* no radio', () => {
+  assert.equal(normalizarClassnameRadio('TFAR_anprc152_1'), 'TFAR_anprc152');
+  assert.equal(normalizarClassnameRadio('TFAR_anprc148jem_24'), 'TFAR_anprc148jem');
+  assert.equal(normalizarClassnameRadio('tf_anprc152_3'), 'tf_anprc152');
+  assert.equal(normalizarClassnameRadio('tf_fadak_12'), 'tf_fadak');
+  assert.equal(normalizarClassnameRadio('tf_rt1523g_big_2'), 'tf_rt1523g_big');
+  assert.equal(normalizarClassnameRadio('ACRE_PRC152_ID_7'), 'ACRE_PRC152');
+  assert.equal(normalizarClassnameRadio('ACRE_PRC343_ID_102'), 'ACRE_PRC343');
+
+  // Falsos positivos que NO deben alterarse
+  assert.equal(normalizarClassnameRadio('TF_Uniform_1'), 'TF_Uniform_1');
+  assert.equal(normalizarClassnameRadio('TF_Vest_2'), 'TF_Vest_2');
+  assert.equal(normalizarClassnameRadio('TF_Helmet_3'), 'TF_Helmet_3');
+  assert.equal(normalizarClassnameRadio('ACE_fieldDressing'), 'ACE_fieldDressing');
+  assert.equal(normalizarClassnameRadio('U_B_CombatUniform_mcam'), 'U_B_CombatUniform_mcam');
+});
+
+test('P4: fusión y exportación normalizan radios TFAR/ACRE2 y mantienen intactos ítems TF_Uniform_1 / TF_Vest_2', () => {
+  const base = [
+    [], [], [],
+    ['U_B_CombatUniform_mcam', [['TFAR_anprc152_1', 1], ['TF_Uniform_1', 1]]],
+    ['V_PlateCarrier1_rgr', [['ACRE_PRC152_ID_4', 1], ['TF_Vest_2', 1]]],
+    [], '', '', [],
+    ['ItemMap', 'ItemGPS', 'tf_anprc152_9', 'ItemCompass', 'ItemWatch', '']
+  ];
+  const obj = [
+    [], [], [],
+    ['U_B_CTRG_1', [['TFAR_anprc152_2', 1]]],
+    ['V_PlateCarrier2_rgr', [['ACRE_PRC152_ID_9', 1]]],
+    [], '', '', [],
+    ['ItemMap', '', 'ItemRadio', 'ItemCompass', 'ItemWatch', '']
+  ];
+
+  const { resultado } = fusionarLoadouts(base, obj, {
+    uniforme: true,
+    chaleco: true,
+    mochila: false,
+    copiarOtros: true,
+  });
+
+  // Se suman ambas instancias como clase prototipo y TF_Uniform_1 no se altera
+  assert.deepEqual(resultado[3], [
+    'U_B_CTRG_1',
+    [
+      ['TFAR_anprc152', 2],
+      ['TF_Uniform_1', 1],
+    ],
+  ]);
+  assert.deepEqual(resultado[4], [
+    'V_PlateCarrier2_rgr',
+    [
+      ['ACRE_PRC152', 2],
+      ['TF_Vest_2', 1],
+    ],
+  ]);
+  assert.deepEqual(resultado[9], [
+    'ItemMap',
+    'ItemGPS',
+    'tf_anprc152',
+    'ItemCompass',
+    'ItemWatch',
+    '',
+  ]);
+
+  const cfg = generarSalidaFormateada(resultado, 'cfgRespawn', 'Comms');
+  assert.match(cfg, /"tf_anprc152"/);
+  assert.match(cfg, /"TFAR_anprc152"/);
+  assert.match(cfg, /"TF_Uniform_1"/);
+  assert.match(cfg, /"TF_Vest_2"/);
 });

@@ -467,18 +467,57 @@ function esContenedorExistente(contenedor: unknown): contenedor is [string, unkn
   );
 }
 
+const REGEX_RADIO_TFAR_MODERNA = /^(TFAR_[A-Za-z0-9_]+)_\d+$/i;
+const REGEX_RADIO_TFAR_LEGACY =
+  /^(tf_(?:anprc152|anprc148jem|anprc154|fadak|pnr1000a|rf7800str|rt1523g|mr3000|anprc155|bussole|anarc210|anarc164|mr6000l)(?:_[A-Za-z0-9]+)*)_\d+$/i;
+const REGEX_RADIO_ACRE2 = /^(ACRE_[A-Za-z0-9_]+)_ID_\d+$/i;
+
+/**
+ * Normaliza heurísticamente classnames instanciadas de radios TFAR y ACRE2
+ * a su clase prototipo base, restringiendo el patrón legacy `tf_` exclusivamente
+ * a prefijos reales de radios TFAR para evitar falsos positivos con equipamiento.
+ */
+export function normalizarClassnameRadio(classname: string): string {
+  const limpio = classname.trim();
+  if (!limpio) return classname;
+
+  const matchTfarModerna = REGEX_RADIO_TFAR_MODERNA.exec(limpio);
+  if (matchTfarModerna?.[1]) return matchTfarModerna[1];
+
+  const matchTfarLegacy = REGEX_RADIO_TFAR_LEGACY.exec(limpio);
+  if (matchTfarLegacy?.[1]) return matchTfarLegacy[1];
+
+  const matchAcre = REGEX_RADIO_ACRE2.exec(limpio);
+  if (matchAcre?.[1]) return matchAcre[1];
+
+  return classname;
+}
+
+function normalizarEntradaContenedor(entrada: unknown): unknown {
+  if (!Array.isArray(entrada) || entrada.length === 0) return entrada;
+  const copia = structuredClone(entrada) as unknown[];
+  const primero = copia[0];
+  if (typeof primero === 'string' && primero.trim()) {
+    copia[0] = normalizarClassnameRadio(primero);
+  }
+  return copia;
+}
+
 /**
  * Calcula la clave única de agrupación de un ítem de contenedor:
  * JSON.stringify([item[0], ...item.slice(2)])
  * Insensible a mayúsculas y minúsculas (Arma 3 case-insensitive classnames).
  */
 export function calcularClaveItem(item: unknown[]): string {
-  const normalizar = (val: unknown): unknown => {
-    if (typeof val === 'string') return val.toLowerCase();
-    if (Array.isArray(val)) return val.map(normalizar);
+  const normalizar = (val: unknown, esRaizItem: boolean): unknown => {
+    if (typeof val === 'string') {
+      const base = esRaizItem ? normalizarClassnameRadio(val) : val;
+      return base.toLowerCase();
+    }
+    if (Array.isArray(val)) return val.map((v) => normalizar(v, false));
     return val;
   };
-  return JSON.stringify([normalizar(item[0]), ...item.slice(2)]);
+  return JSON.stringify([normalizar(item[0], true), ...item.slice(2)]);
 }
 
 /**
@@ -487,13 +526,13 @@ export function calcularClaveItem(item: unknown[]): string {
 export function extraerClassnameItem(item: unknown): string {
   if (Array.isArray(item) && item.length > 0) {
     const primer: unknown = item[0];
-    if (typeof primer === 'string') return primer;
+    if (typeof primer === 'string') return normalizarClassnameRadio(primer);
     if (Array.isArray(primer) && primer.length > 0 && typeof primer[0] === 'string') {
       return primer[0];
     }
     return JSON.stringify(primer);
   }
-  if (typeof item === 'string') return item;
+  if (typeof item === 'string') return normalizarClassnameRadio(item);
   return '';
 }
 
@@ -555,12 +594,14 @@ export function fusionarLoadouts(
       if (indice === 5 && esContenedorExistente(contBase)) {
         const classnameBase = contBase[0].trim();
         const itemsBaseRaw = Array.isArray(contBase[1]) ? contBase[1] : [];
-        const itemsFiltrados = structuredClone(itemsBaseRaw).filter(
-          (it: unknown): it is unknown[] =>
-            Array.isArray(it) &&
-            it.length >= 2 &&
-            (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
-        );
+        const itemsFiltrados = structuredClone(itemsBaseRaw)
+          .filter(
+            (it: unknown): it is unknown[] =>
+              Array.isArray(it) &&
+              it.length >= 2 &&
+              (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
+          )
+          .map((it) => normalizarEntradaContenedor(it) as unknown[]);
         const tipoCambio = modo === 'reemplazar' ? 'reemplazado' : 'añadido';
 
         avisos.push(
@@ -729,12 +770,14 @@ export function fusionarLoadouts(
         }
       }
 
-      const itemsFiltrados = itemsBaseClonados.filter(
-        (it) =>
-          Array.isArray(it) &&
-          it.length >= 2 &&
-          (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
-      );
+      const itemsFiltrados = itemsBaseClonados
+        .filter(
+          (it) =>
+            Array.isArray(it) &&
+            it.length >= 2 &&
+            (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
+        )
+        .map((it) => normalizarEntradaContenedor(it));
 
       resultadoInterno[indice] = [classnameEfectivo, itemsFiltrados];
 
@@ -797,6 +840,9 @@ export function fusionarLoadouts(
 
         if (indiceExistente !== -1) {
           const entradaExistente = itemsObjetivoActuales[indiceExistente] as unknown[];
+          if (typeof entradaExistente[0] === 'string' && entradaExistente[0].trim()) {
+            entradaExistente[0] = normalizarClassnameRadio(entradaExistente[0]);
+          }
           const cantidadActual =
             typeof entradaExistente[1] === 'number'
               ? entradaExistente[1]
@@ -824,7 +870,7 @@ export function fusionarLoadouts(
             });
           }
         } else {
-          itemsObjetivoActuales.push(structuredClone(itemBase));
+          itemsObjetivoActuales.push(normalizarEntradaContenedor(structuredClone(itemBase)));
           entradasNuevas += 1;
           unidadesAnadidas += cantidadBase;
 
@@ -866,7 +912,24 @@ export function fusionarLoadouts(
   if (copiarOtros) {
     const otrosIndices = [0, 1, 2, 7, 8, 9] as const;
     for (const idx of otrosIndices) {
-      resultadoInterno[idx] = structuredClone(baseArr[idx]);
+      const copiado = structuredClone(baseArr[idx]);
+      if (idx === 9 && Array.isArray(copiado)) {
+        for (let j = 0; j < copiado.length; j++) {
+          const elem = copiado[j];
+          if (typeof elem === 'string' && elem.trim()) {
+            copiado[j] = normalizarClassnameRadio(elem);
+          }
+        }
+      } else if (
+        (idx === 0 || idx === 1 || idx === 2 || idx === 8) &&
+        Array.isArray(copiado) &&
+        copiado.length > 0 &&
+        typeof copiado[0] === 'string' &&
+        copiado[0].trim()
+      ) {
+        copiado[0] = normalizarClassnameRadio(copiado[0]);
+      }
+      resultadoInterno[idx] = copiado;
     }
     resumen.push('Otros (0, 1, 2, 7, 8, 9): sustituidos por los del loadout base');
   }
@@ -1088,7 +1151,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
   if (Array.isArray(loadout[9])) {
     for (const item of loadout[9]) {
       if (typeof item === 'string' && item.trim()) {
-        pushUnique(linkedItems, item);
+        pushUnique(linkedItems, normalizarClassnameRadio(item));
       }
     }
   }
@@ -1103,7 +1166,7 @@ function generarCfgRespawn(resultado: unknown[], nombreLoadout?: string): string
         typeof countRaw === 'number' && countRaw > 0 ? Math.floor(countRaw) : 1;
 
       if (typeof itemRaw === 'string' && itemRaw.trim()) {
-        const itemNombre = itemRaw.trim();
+        const itemNombre = normalizarClassnameRadio(itemRaw.trim());
         // Si tiene 3er argumento de munición o coincide con nomenclatura de cargadores -> magazines
         const esMag = ammo !== undefined || /_mag(?:azine)?$/i.test(itemNombre);
         for (let c = 0; c < count; c++) {
