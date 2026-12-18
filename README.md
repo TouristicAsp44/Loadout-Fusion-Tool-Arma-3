@@ -1,7 +1,7 @@
 # Loadout Fusion Tool — Arma 3
 
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-success.svg)](https://touristicasp44.github.io/Loadout-Fusion-Tool-Arma-3/)
-[![Release](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-1.3.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI Build & Test](https://github.com/TouristicAsp44/Loadout-Fusion-Tool-Arma-3/actions/workflows/ci.yml/badge.svg)](https://github.com/TouristicAsp44/Loadout-Fusion-Tool-Arma-3/actions/workflows/ci.yml)
 [![Arma 3 SQF Compatible](https://img.shields.io/badge/Arma%203-v2.16%2B%20Compatible-007acc.svg)](https://community.bistudio.com/wiki/Arma_3:_Loadout_Format)
