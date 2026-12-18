@@ -548,8 +548,83 @@ export function fusionarLoadouts(
     const contBase = baseArr[indice];
     const contObjetivo = resultadoInterno[indice];
 
-    // Regla: Si el contenedor objetivo es [] (no existe): se omite ese contenedor y se agrega un aviso.
+    // Regla: Si el contenedor objetivo es [] (no existe):
+    // - En Mochila (5), si el base sí tiene mochila, se traslada la mochila completa (classname + ítems).
+    // - En Uniforme (3) y Chaleco (4), o si el base tampoco tiene mochila, se omite con aviso.
     if (!esContenedorExistente(contObjetivo)) {
+      if (indice === 5 && esContenedorExistente(contBase)) {
+        const classnameBase = contBase[0].trim();
+        const itemsBaseRaw = Array.isArray(contBase[1]) ? contBase[1] : [];
+        const itemsFiltrados = structuredClone(itemsBaseRaw).filter(
+          (it: unknown): it is unknown[] =>
+            Array.isArray(it) &&
+            it.length >= 2 &&
+            (typeof it[1] === 'number' ? it[1] : Number(it[1]) || 0) > 0
+        );
+        const tipoCambio = modo === 'reemplazar' ? 'reemplazado' : 'añadido';
+
+        avisos.push(
+          `Mochila (5): el loadout objetivo no llevaba mochila ([]); se trasladó la mochila completa "${classnameBase}" desde el loadout base.`
+        );
+
+        cambios.push({
+          contenedor: 'Mochila',
+          tipo: tipoCambio,
+          clave: `__mochila_modelo__:${classnameBase.toLowerCase()}`,
+          classname: classnameBase,
+          cantidadAnterior: 0,
+          cantidadNueva: 1,
+          detalles: 'Mochila completa trasladada desde base',
+        });
+
+        let totalUnidades = 0;
+        for (const item of itemsFiltrados) {
+          const cantidadNueva =
+            typeof item[1] === 'number' ? item[1] : Number(item[1]) || 0;
+          totalUnidades += cantidadNueva;
+          cambios.push({
+            contenedor: 'Mochila',
+            tipo: tipoCambio,
+            clave: calcularClaveItem(item),
+            classname: extraerClassnameItem(item),
+            cantidadAnterior: 0,
+            cantidadNueva,
+            detalles:
+              tipoCambio === 'reemplazado'
+                ? `Trasladado (${cantidadNueva} ${cantidadNueva === 1 ? 'unidad' : 'unidades'})`
+                : `Nuevo ítem (+${cantidadNueva})`,
+          });
+        }
+
+        resultadoInterno[5] = [classnameBase, itemsFiltrados];
+
+        if (itemsFiltrados.length === 0) {
+          informativos.push(
+            `Mochila (5): se trasladó "${classnameBase}" sin ítems (contenedor base vacío).`
+          );
+          resumen.push(`Mochila: trasladada "${classnameBase}" (vacía)`);
+        } else {
+          const txtUnidades =
+            totalUnidades === 1 ? '1 unidad' : `${totalUnidades} unidades`;
+          const txtEntradas =
+            itemsFiltrados.length === 1
+              ? '1 entrada'
+              : `${itemsFiltrados.length} entradas`;
+          resumen.push(
+            `Mochila: trasladada "${classnameBase}" (${txtUnidades}, ${txtEntradas})`
+          );
+        }
+        continue;
+      }
+
+      if (indice === 5) {
+        avisos.push(
+          'Mochila (5): omitida porque ni el loadout objetivo ni el loadout base tienen mochila ([]).'
+        );
+        resumen.push('Mochila: omitida (sin mochila en base ni objetivo)');
+        continue;
+      }
+
       avisos.push(
         `${nombre} (${indice}): omitido porque el loadout objetivo no tiene este contenedor ([]).`
       );

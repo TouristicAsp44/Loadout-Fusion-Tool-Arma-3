@@ -203,20 +203,71 @@ test('modo REEMPLAZAR sustituye lista de ítems conservando classname del conten
   assert.equal(magCambio.cantidadNueva, 1);
 });
 
-test('omite contenedor cuando el objetivo es [] y agrega aviso', () => {
+test('omite uniforme o chaleco cuando el objetivo es [] y agrega aviso', () => {
   const base = crearLoadoutBasePrueba();
   const objetivo = crearLoadoutObjetivoPrueba();
-  objetivo[5] = []; // sin mochila en objetivo
+  objetivo[4] = []; // sin chaleco en objetivo
 
   const { resultado, avisos } = fusionarLoadouts(base, objetivo, {
+    uniforme: false,
+    chaleco: true,
+    mochila: false,
+  });
+
+  assert.deepEqual(resultado[4], []);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0] ?? '', /Chaleco.*objetivo/i);
+});
+
+test('P1: traslada mochila completa del base cuando el objetivo no lleva mochila ([])', () => {
+  const base = crearLoadoutBasePrueba();
+  const objetivo = crearLoadoutObjetivoPrueba();
+  objetivo[5] = []; // objetivo sin mochila
+
+  const { resultado, avisos, resumen, cambios } = fusionarLoadouts(base, objetivo, {
+    uniforme: false,
+    chaleco: false,
+    mochila: true,
+    modo: 'añadir',
+  });
+
+  assert.deepEqual(resultado[5], base[5]);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0] ?? '', /trasladó la mochila completa "B_AssaultPack_mcamo"/i);
+  assert.ok(resumen.some((r) => /Mochila: trasladada "B_AssaultPack_mcamo"/i.test(r)));
+  assert.ok(
+    cambios.some((c) => c.contenedor === 'Mochila' && c.classname === 'B_AssaultPack_mcamo')
+  );
+  assert.ok(
+    cambios.some((c) => c.contenedor === 'Mochila' && c.classname === '30Rnd_65x39_caseless_mag')
+  );
+});
+
+test('P1: traslada mochila vacía cuando objetivo es [] y base tiene mochila sin ítems, y omite si ambos son []', () => {
+  const baseConMochilaVacia = crearLoadoutBasePrueba();
+  baseConMochilaVacia[5] = ['B_FieldPack_oli', []];
+  const objetivoSinMochila = crearLoadoutObjetivoPrueba();
+  objetivoSinMochila[5] = [];
+
+  const resVacia = fusionarLoadouts(baseConMochilaVacia, objetivoSinMochila, {
     uniforme: false,
     chaleco: false,
     mochila: true,
   });
+  assert.deepEqual(resVacia.resultado[5], ['B_FieldPack_oli', []]);
+  assert.equal(resVacia.avisos.length, 1);
+  assert.equal(resVacia.informativos.length, 1);
 
-  assert.deepEqual(resultado[5], []);
-  assert.equal(avisos.length, 1);
-  assert.match(avisos[0] ?? '', /Mochila.*objetivo/i);
+  const baseSinMochila = crearLoadoutBasePrueba();
+  baseSinMochila[5] = [];
+  const resAmbasVacias = fusionarLoadouts(baseSinMochila, objetivoSinMochila, {
+    uniforme: false,
+    chaleco: false,
+    mochila: true,
+  });
+  assert.deepEqual(resAmbasVacias.resultado[5], []);
+  assert.equal(resAmbasVacias.avisos.length, 1);
+  assert.match(resAmbasVacias.avisos[0] ?? '', /ni el loadout objetivo ni el loadout base/i);
 });
 
 test('copiar casco (6) y copiar otros (0,1,2,7,8,9) sustituyen índices completos del objetivo', () => {
