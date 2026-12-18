@@ -241,6 +241,50 @@ test('P2: en modo REEMPLAZAR sustituye el classname de mochila por el del base, 
   assert.equal((resAdd.resultado[5] as [string, unknown[]])[0], 'B_Kitbag_rgr');
 });
 
+test('P3: en modo REEMPLAZAR vacía contenedor objetivo cuando base tiene 0 ítems y registra eliminados', () => {
+  const base = crearLoadoutBasePrueba();
+  base[3] = ['U_B_CombatUniform_mcam', []];
+  base[5] = ['B_FieldPack_cbr', []];
+  const objetivo = crearLoadoutObjetivoPrueba();
+
+  const { resultado, cambios, resumen } = fusionarLoadouts(base, objetivo, {
+    modo: 'reemplazar',
+    uniforme: true,
+    chaleco: false,
+    mochila: true,
+  });
+
+  // Uniforme conserva classname del objetivo y queda vacío
+  assert.deepEqual(resultado[3], ['U_B_CTRG_1', []]);
+  // Mochila toma el classname del base y queda vacía
+  assert.deepEqual(resultado[5], ['B_FieldPack_cbr', []]);
+
+  const elimUniforme = cambios.filter(
+    (c) => c.contenedor === 'Uniforme' && c.tipo === 'eliminado'
+  );
+  assert.equal(elimUniforme.length, 1);
+  assert.equal(elimUniforme[0]?.classname, 'FirstAidKit');
+
+  const elimMochila = cambios.filter(
+    (c) => c.contenedor === 'Mochila' && c.tipo === 'eliminado'
+  );
+  assert.equal(elimMochila.length, 1);
+  assert.equal(elimMochila[0]?.classname, '30Rnd_65x39_caseless_mag');
+
+  assert.ok(resumen.some((r) => /Uniforme: contenedor vaciado/i.test(r)));
+  assert.ok(resumen.some((r) => /Mochila: modelo "B_FieldPack_cbr" y contenedor vaciado/i.test(r)));
+
+  // En modo AÑADIR con base de 0 ítems, sigue sin cambios
+  const resAdd = fusionarLoadouts(base, objetivo, {
+    modo: 'añadir',
+    uniforme: true,
+    chaleco: false,
+    mochila: false,
+  });
+  assert.deepEqual(resAdd.resultado[3], objetivo[3]);
+  assert.equal(resAdd.informativos.length, 1);
+});
+
 test('omite uniforme o chaleco cuando el objetivo es [] y agrega aviso', () => {
   const base = crearLoadoutBasePrueba();
   const objetivo = crearLoadoutObjetivoPrueba();

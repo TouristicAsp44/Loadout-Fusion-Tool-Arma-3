@@ -642,7 +642,7 @@ export function fusionarLoadouts(
     }
 
     const itemsBaseRaw = Array.isArray(contBase[1]) ? contBase[1] : [];
-    if (itemsBaseRaw.length === 0) {
+    if (itemsBaseRaw.length === 0 && modo === 'añadir') {
       informativos.push(
         `${nombre} (${indice}): sin cambios porque el contenedor base no tiene ítems.`
       );
@@ -738,20 +738,35 @@ export function fusionarLoadouts(
 
       resultadoInterno[indice] = [classnameEfectivo, itemsFiltrados];
 
-      const txtUnidades =
-        totalUnidades === 1
-          ? '1 unidad establecida'
-          : `${totalUnidades} unidades establecidas`;
-      const txtEntradas =
-        itemsFiltrados.length === 1
-          ? '1 entrada reemplazada'
-          : `${itemsFiltrados.length} entradas reemplazadas`;
-      if (cambioModeloMochila) {
-        resumen.push(
-          `Mochila: modelo "${classnameBase}" (${txtUnidades}, ${txtEntradas})`
-        );
+      if (itemsFiltrados.length === 0) {
+        if (cambioModeloMochila) {
+          resumen.push(
+            `Mochila: modelo "${classnameBase}" y contenedor vaciado (base sin ítems)`
+          );
+        } else if (itemsObjetivoActuales.length > 0) {
+          resumen.push(`${nombre}: contenedor vaciado (base sin ítems)`);
+        } else {
+          informativos.push(
+            `${nombre} (${indice}): sin cambios porque ambos contenedores ya estaban vacíos.`
+          );
+          resumen.push(`${nombre}: sin cambios (ya vacío)`);
+        }
       } else {
-        resumen.push(`${nombre}: ${txtUnidades} (${txtEntradas})`);
+        const txtUnidades =
+          totalUnidades === 1
+            ? '1 unidad establecida'
+            : `${totalUnidades} unidades establecidas`;
+        const txtEntradas =
+          itemsFiltrados.length === 1
+            ? '1 entrada reemplazada'
+            : `${itemsFiltrados.length} entradas reemplazadas`;
+        if (cambioModeloMochila) {
+          resumen.push(
+            `Mochila: modelo "${classnameBase}" (${txtUnidades}, ${txtEntradas})`
+          );
+        } else {
+          resumen.push(`${nombre}: ${txtUnidades} (${txtEntradas})`);
+        }
       }
     } else {
       // Modo AÑADIR
